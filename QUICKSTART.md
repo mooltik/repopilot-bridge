@@ -1,65 +1,63 @@
-# Quick Start
+# Быстрый старт
 
-## 1. Installation
+## 1. Установка
 
-Open PowerShell and execute:
+Откройте PowerShell и выполните:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/mooltik/repopilot-bridge/main/bootstrap.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Yahor777/repopilot-bridge/v3.8.6/bootstrap.ps1 | iex"
 ```
 
-The command will download RepoPilot Bridge from GitHub, check for Python, Git, cloudflared, Node.js/npm, and Python dependencies. If any dependencies are missing, the installer will ask for permission to install them via `winget`, and then immediately start RepoPilot Bridge.
+Команда скачает RepoPilot Bridge с GitHub, проверит Python, Git, cloudflared, Node.js/npm и Python-зависимости. Если чего-то не хватает, установщик спросит разрешение на установку через `winget`, затем сразу запустит RepoPilot Bridge.
 
-## 2. Launching
+## 2. Запуск
 
-To launch the tool in the future, simply run:
+Для следующих запусков:
 
 ```powershell
 repopilot
 ```
 
-Alternatively:
+Альтернативно:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-For typical development workflows, choose `Autopilot` mode.
+Для обычной работы выбирайте `Автопилот`.
 
-## 3. Adding a Project
+## 3. Добавление проекта
 
-Select `N` (New) in the launcher and paste the absolute path to your local Git repository. Successfully added projects are stored in:
+Выберите `N` и вставьте полный путь к Git-репозиторию. Успешно добавленные проекты сохраняются в:
 
 ```text
 %APPDATA%\RepoPilotBridge\repos.json
 ```
 
-## 4. Connecting Your AI Agent
+## 4. Подключение AI-инструмента
 
-The launcher will display the tunnel URL, `X-API-Key`, connection prompts, and task templates.
+Лаунчер открывает менеджер сессий. Выберите `N`, чтобы создать новую сессию для проекта. После запуска сессия появится в списке; откройте её номером и используйте `C`, `T`, `K`, `P` или `A`, чтобы копировать prompt подключения, шаблон задачи, `X-API-Key`, provider id или всё сразу.
 
-Copy the connection prompt into PromptQL or another OpenAPI-compatible client. Always input the API key in the secure integration fields, never in plain chat messages.
+Для второго проекта снова выберите `N` в том же менеджере. Серверы и Cloudflare tunnels запускаются скрыто в фоне, поэтому на экране остаётся один терминал-менеджер.
 
-The session title you specify in RepoPilot is only used for local task history. Write your actual task instructions in a separate message to your AI client, or paste them into the task template before sending.
+Вставьте prompt подключения в PromptQL или другой OpenAPI-клиент. Ключ вставляйте только в защищённое поле интеграции.
 
-## 5. Working with the Agent
+Название сессии, которое вы вводите в RepoPilot, нужно только для истории. Реальную задачу пишите отдельным сообщением в PromptQL или вставляйте в шаблон задачи перед отправкой.
 
-In `Autopilot` mode, the agent can read and modify files, run tests, clean generated files, and commit changes via the secure `/git/commit` endpoint.
+## 5. Работа
 
-Direct execution of `git push` is blocked.
+В режиме `Автопилот` агент может читать и изменять файлы, запускать тесты, очищать generated-файлы и делать commit через `/git/commit`.
 
-## 6. Diagnostic Verification
+`git push` всегда заблокирован.
 
-Validate environment integrity and dependency health using:
+## 6. Проверка
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\doctor.ps1
 ```
 
-## 7. Clean Re-installation
-
-To completely reinstall the bridge:
+## 7. Чистая переустановка
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/mooltik/repopilot-bridge/main/bootstrap-clean.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Yahor777/repopilot-bridge/v3.8.6/bootstrap-clean.ps1 | iex"
 ```

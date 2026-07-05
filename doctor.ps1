@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$NoPause
 )
 
@@ -113,7 +113,7 @@ function Expect($name, $res, [int[]]$codes) {
         $body = $res.Text.Substring(0, [Math]::Min(500, $res.Text.Length))
     }
 
-    Fail "$name -> HTTP $($res.Status), expected $($codes -join ', '). Error: $($res.Error). Response: $body"
+    Fail "$name -> HTTP $($res.Status), ожидалось $($codes -join ', '). Ошибка: $($res.Error). Ответ: $body"
     return $false
 }
 
@@ -153,17 +153,17 @@ function Start-Server($mode, $commitAllowed) {
 
         $r = Call-Api "GET" "$Base/openapi.json" "" $null 10
         if ($r.Status -eq 200) {
-            Ok "server started, mode=$mode"
+            Ok "сервер запущен, режим=$mode"
             return $p
         }
 
         if ($p.HasExited) {
-            Fail "server exited, mode=$mode. Check log: $stderr"
+            Fail "сервер завершился, режим=$mode. Проверьте лог: $stderr"
             return $p
         }
     }
 
-    Fail "server failed to start, mode=$mode"
+    Fail "сервер не запустился, режим=$mode"
     return $p
 }
 
@@ -179,7 +179,7 @@ function Run-GitQuiet([string[]]$ArgsList) {
     try {
         & git @ArgsList *> $null
         if ($LASTEXITCODE -ne 0) {
-            throw "git $($ArgsList -join ' ') exited with code $LASTEXITCODE"
+            throw "git $($ArgsList -join ' ') завершился с кодом $LASTEXITCODE"
         }
     } finally {
         $ErrorActionPreference = $oldPreference
@@ -188,20 +188,20 @@ function Run-GitQuiet([string[]]$ArgsList) {
 
 Line "============================================================"
 Line "RepoPilot Bridge Doctor"
-Line "Started: $(Get-Date)"
+Line "Запущено: $(Get-Date)"
 Line "============================================================"
 
 try {
     if (!(Test-Path $PythonExe)) {
-        throw "Python runtime not found. Run install.ps1 first: $PythonExe"
+        throw "Runtime Python не найден. Сначала запустите install.ps1: $PythonExe"
     }
 
     if (!(Test-Path (Join-Path $ServerDir "repo_tools.py"))) {
-        throw "server\repo_tools.py not found"
+        throw "server\repo_tools.py не найден"
     }
 
     & $PythonExe -m py_compile (Join-Path $ServerDir "repo_tools.py")
-    Ok "repo_tools.py syntax is correct"
+    Ok "синтаксис repo_tools.py корректен"
 
     New-Item -ItemType Directory -Force -Path $TmpRepo | Out-Null
     Set-Content (Join-Path $TmpRepo "README.md") "# doctor`n" -Encoding UTF8
@@ -216,46 +216,46 @@ try {
     Run-GitQuiet -ArgsList @("-C", $TmpRepo, "commit", "-m", "initial")
     Run-GitQuiet -ArgsList @("-C", $TmpRepo, "switch", "-c", "promptql/doctor")
 
-    Ok "temporary git repository is ready"
+    Ok "временный git-репозиторий готов"
 
-    Info "READ ONLY / safe review mode"
+    Info "READ ONLY / безопасный просмотр"
     $p = Start-Server "read_only" "false"
     try {
         Expect "read_only: health" (Call-Api "GET" "$Base/health" $Key) @(200) | Out-Null
-        Expect "read_only: task status" (Call-Api "GET" "$Base/task/status" $Key) @(200) | Out-Null
-        Expect "read_only: write blocked" (Call-Api "POST" "$Base/file" $Key @{path="x.txt";content="x"}) @(403) | Out-Null
-        Expect "read_only: command execution blocked" (Call-Api "POST" "$Base/run" $Key @{cmd="git status"}) @(403) | Out-Null
+        Expect "read_only: статус задачи" (Call-Api "GET" "$Base/task/status" $Key) @(200) | Out-Null
+        Expect "read_only: запись заблокирована" (Call-Api "POST" "$Base/file" $Key @{path="x.txt";content="x"}) @(403) | Out-Null
+        Expect "read_only: запуск команд заблокирован" (Call-Api "POST" "$Base/run" $Key @{cmd="git status"}) @(403) | Out-Null
     } finally {
         StopP $p
         Start-Sleep -Seconds 1
     }
 
-    Info "AUTOPILOT / autopilot mode"
+    Info "AUTOPILOT / автопилот"
     $p = Start-Server "autopilot" "true"
     try {
-        Expect "autopilot: session" (Call-Api "GET" "$Base/session" $Key) @(200) | Out-Null
+        Expect "autopilot: сессия" (Call-Api "GET" "$Base/session" $Key) @(200) | Out-Null
 
-        Expect "start task" (Call-Api "POST" "$Base/task/start" $Key @{
+        Expect "запуск задачи" (Call-Api "POST" "$Base/task/start" $Key @{
             task="doctor task"
             mode="autopilot"
             commitAllowed=$true
         }) @(200) | Out-Null
 
         $unicodeText = "doctor " + [char]0x043A + [char]0x0438 + [char]0x0440
-        Expect "autopilot: write Unicode" (Call-Api "POST" "$Base/file" $Key @{
+        Expect "autopilot: запись Unicode" (Call-Api "POST" "$Base/file" $Key @{
             path="src\a.txt"
             content=$unicodeText
         }) @(200) | Out-Null
 
-        Expect "secret path blocked" (Call-Api "GET" "$Base/file?path=.env" $Key) @(403) | Out-Null
-        Expect "traversal outside repository blocked" (Call-Api "GET" "$Base/file?path=../outside.txt" $Key) @(400,403) | Out-Null
-        Expect "raw git push blocked" (Call-Api "POST" "$Base/run" $Key @{cmd="git push"}) @(403) | Out-Null
-        Expect "raw git commit blocked" (Call-Api "POST" "$Base/run" $Key @{cmd="git commit -m nope"}) @(403) | Out-Null
-        Expect "helper commit2.py blocked during write" (Call-Api "POST" "$Base/file" $Key @{
+        Expect "секретный путь заблокирован" (Call-Api "GET" "$Base/file?path=.env" $Key) @(403) | Out-Null
+        Expect "выход за пределы репозитория заблокирован" (Call-Api "GET" "$Base/file?path=../outside.txt" $Key) @(400,403) | Out-Null
+        Expect "сырой git push заблокирован" (Call-Api "POST" "$Base/run" $Key @{cmd="git push"}) @(403) | Out-Null
+        Expect "сырой git commit заблокирован" (Call-Api "POST" "$Base/run" $Key @{cmd="git commit -m nope"}) @(403) | Out-Null
+        Expect "helper commit2.py заблокирован при записи" (Call-Api "POST" "$Base/file" $Key @{
             path="commit2.py"
             content="print('nope')"
         }) @(403) | Out-Null
-        Expect "helper push_and_check.py blocked during execution" (Call-Api "POST" "$Base/run" $Key @{
+        Expect "helper push_and_check.py заблокирован при запуске" (Call-Api "POST" "$Base/run" $Key @{
             cmd="python push_and_check.py"
         }) @(403) | Out-Null
 
@@ -267,11 +267,11 @@ try {
             tail=2000
         } 240
 
-        if (Expect "large output written to file" $huge @(200)) {
+        if (Expect "большой вывод пишется в файл" $huge @(200)) {
             if ($huge.Json.outputFile) {
-                Ok "outputFile returned"
+                Ok "outputFile вернулся"
             } else {
-                Fail "outputFile missing"
+                Fail "outputFile отсутствует"
             }
         }
 
@@ -280,9 +280,9 @@ try {
 
         Expect "diff stat" (Call-Api "GET" "$Base/git/diff/stat" $Key) @(200) | Out-Null
         Expect "diff name-only" (Call-Api "GET" "$Base/git/diff/name-only" $Key) @(200) | Out-Null
-        Expect "diff file" (Call-Api "GET" "$Base/git/diff/file?path=src/a.txt" $Key) @(200) | Out-Null
-        Expect "changed files" (Call-Api "GET" "$Base/git/changed-files" $Key) @(200) | Out-Null
-        Expect "cleanup generated files" (Call-Api "POST" "$Base/git/cleanup-generated" $Key) @(200) | Out-Null
+        Expect "diff файла" (Call-Api "GET" "$Base/git/diff/file?path=src/a.txt" $Key) @(200) | Out-Null
+        Expect "изменённые файлы" (Call-Api "GET" "$Base/git/changed-files" $Key) @(200) | Out-Null
+        Expect "очистка generated-файлов" (Call-Api "POST" "$Base/git/cleanup-generated" $Key) @(200) | Out-Null
 
         $commit = Call-Api "POST" "$Base/git/commit" $Key @{
             message="doctor commit"
@@ -293,33 +293,33 @@ try {
 
         if (Expect "endpoint commit" $commit @(200)) {
             if ($commit.Json.hash) {
-                Ok "commit hash returned: $($commit.Json.hash)"
+                Ok "commit hash вернулся: $($commit.Json.hash)"
             } else {
-                Fail "commit hash missing"
+                Fail "commit hash отсутствует"
             }
         }
 
-        Expect "task report" (Call-Api "GET" "$Base/task/report" $Key) @(200) | Out-Null
-        Expect "session report" (Call-Api "GET" "$Base/session/report" $Key) @(200) | Out-Null
+        Expect "отчёт задачи" (Call-Api "GET" "$Base/task/report" $Key) @(200) | Out-Null
+        Expect "отчёт сессии" (Call-Api "GET" "$Base/session/report" $Key) @(200) | Out-Null
         Expect "audit json" (Call-Api "GET" "$Base/audit?tail=20" $Key) @(200) | Out-Null
-        Expect "finish task" (Call-Api "POST" "$Base/task/finish" $Key @{status="finished"}) @(200) | Out-Null
+        Expect "завершение задачи" (Call-Api "POST" "$Base/task/finish" $Key @{status="finished"}) @(200) | Out-Null
     } finally {
         StopP $p
         Start-Sleep -Seconds 1
     }
 
-    Info "FULL / full mode"
+    Info "FULL / полный режим"
     $p = Start-Server "full" "true"
     try {
-        Expect "full: arbitrary command echo" (Call-Api "POST" "$Base/run" $Key @{cmd="echo full-ok"}) @(200) | Out-Null
-        Expect "full: git push blocked anyway" (Call-Api "POST" "$Base/run" $Key @{cmd="git push"}) @(403) | Out-Null
+        Expect "full: произвольная команда echo" (Call-Api "POST" "$Base/run" $Key @{cmd="echo full-ok"}) @(200) | Out-Null
+        Expect "full: git push всё равно заблокирован" (Call-Api "POST" "$Base/run" $Key @{cmd="git push"}) @(403) | Out-Null
     } finally {
         StopP $p
         Start-Sleep -Seconds 1
     }
 }
 catch {
-    Fail "doctor failed with error: $($_.Exception.Message)"
+    Fail "doctor завершился с ошибкой: $($_.Exception.Message)"
 }
 finally {
     try { Stop-DoctorServers } catch {}
@@ -333,20 +333,20 @@ finally {
 Line ""
 Line "============================================================"
 Line "RESULT"
-Line "Errors: $script:failures"
-Line "Report: $Report"
+Line "Ошибок: $script:failures"
+Line "Отчёт: $Report"
 Line "============================================================"
 
 if ($script:failures -eq 0) {
     Write-Host ""
-    Write-Host "RepoPilot Bridge doctor completed successfully." -ForegroundColor Green
-    Write-Host "Report: $Report"
+    Write-Host "RepoPilot Bridge doctor прошёл успешно." -ForegroundColor Green
+    Write-Host "Отчёт: $Report"
 } else {
     Write-Host ""
-    Write-Host "RepoPilot Bridge doctor found errors: $script:failures" -ForegroundColor Red
-    Write-Host "Report: $Report"
+    Write-Host "RepoPilot Bridge doctor нашёл ошибки: $script:failures" -ForegroundColor Red
+    Write-Host "Отчёт: $Report"
 }
 
 if (!$NoPause) {
-    Read-Host "Press Enter to exit" | Out-Null
+    Read-Host "Нажмите Enter для выхода" | Out-Null
 }

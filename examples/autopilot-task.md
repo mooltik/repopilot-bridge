@@ -1,11 +1,11 @@
-# Example Task for Autopilot Mode
+# Пример задачи для автопилота
 
 ```text
-Analyze the current repository, find the smallest real issue that can be verified with a test/check, fix it, run relevant tests/builds, clean up generated files, and make a commit using /git/commit.
+Проанализируй текущий репозиторий, найди самую маленькую реальную проблему, которую можно подтвердить проверкой, исправь её, запусти релевантные тесты/сборку, очисти generated-файлы и сделай commit через /git/commit.
 
-Rules:
-- do not perform git push;
-- use /git/commit instead of direct git commit;
-- for large outputs, use capture=file;
-- display a task report at the end.
+Правила:
+- не выполняй git push;
+- используй /git/commit, а не прямой git commit;
+- для большого вывода используй capture=file;
+- в конце покажи task report.
 ```

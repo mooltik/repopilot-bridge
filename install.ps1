@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$Start
 )
 
@@ -24,10 +24,10 @@ function Has-Command($name) {
 }
 
 function Ask-Yes($text, $defaultYes = $true) {
-    $suffix = if ($defaultYes) { "Y/n" } else { "y/N" }
+    $suffix = if ($defaultYes) { "Д/н" } else { "д/Н" }
     $answer = Read-Host "$text [$suffix]"
     if (!$answer) { return $defaultYes }
-    return $answer -match "^[Yy]"
+    return $answer -match "^[ДдYy]"
 }
 
 function Refresh-Path {
@@ -51,11 +51,11 @@ function Refresh-Path {
 function Install-WingetPackage($id, $name) {
     Refresh-Path
     if (!(Has-Command "winget")) {
-        Write-Host "winget not found. Please install App Installer from Microsoft Store and run the installation again." -ForegroundColor Red
+        Write-Host "winget не найден. Установите App Installer из Microsoft Store и запустите установку снова." -ForegroundColor Red
         return
     }
 
-    if (Ask-Yes "Install $name via winget?") {
+    if (Ask-Yes "Установить $name через winget?") {
         winget install -e --id $id --accept-source-agreements --accept-package-agreements
         Refresh-Path
     }
@@ -160,6 +160,20 @@ function Sync-AppFiles {
     return (Resolve-Path -LiteralPath $AppDir).Path
 }
 
+function Resolve-InstalledServerDir($appDir) {
+    $candidates = @(
+        (Join-Path $appDir "server"),
+        (Join-Path (Join-Path $appDir "server") "server"),
+        $appDir
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath (Join-Path $candidate "repo_tools.py")) {
+            return (Resolve-Path -LiteralPath $candidate).Path
+        }
+    }
+    throw "repo_tools.py не найден после установки. Проверенные папки: $($candidates -join ', ')"
+}
+
 function Ensure-UserPath($path) {
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     if (($userPath -split ";") -notcontains $path) {
@@ -173,7 +187,7 @@ function Ensure-UserPath($path) {
 }
 
 Write-Host ""
-Write-Host "RepoPilot Bridge Installation" -ForegroundColor Cyan
+Write-Host "Установка RepoPilot Bridge" -ForegroundColor Cyan
 Write-Host "----------------------------------------" -ForegroundColor DarkCyan
 Write-Host ""
 
@@ -193,23 +207,24 @@ if (!$BasePython) {
 }
 
 if (!$BasePython) {
-    throw "Python not found after installation. Restart PowerShell and run install.ps1 again."
+    throw "Python не найден после установки. Перезапустите PowerShell и выполните install.ps1 ещё раз."
 }
 
 Write-Host "Python: $BasePython" -ForegroundColor Green
 
 if (!(Test-Path $PythonExe)) {
-    Write-Host "Creating Python virtualenv: $Venv" -ForegroundColor Yellow
+    Write-Host "Создаю Python virtualenv: $Venv" -ForegroundColor Yellow
     if (Test-Path $Venv) { Remove-Item -LiteralPath $Venv -Recurse -Force -ErrorAction SilentlyContinue }
     & $BasePython -m venv $Venv
-    if (!(Test-Path $PythonExe)) { throw "Failed to create virtualenv: $PythonExe" }
+    if (!(Test-Path $PythonExe)) { throw "Не удалось создать virtualenv: $PythonExe" }
 }
 
-Write-Host "Installing Python dependencies..." -ForegroundColor Yellow
+Write-Host "Устанавливаю Python-зависимости..." -ForegroundColor Yellow
 & $PythonExe -m pip install --upgrade pip
 & $PythonExe -m pip install -r (Join-Path $Root "requirements.txt")
 
 $InstalledAppDir = Sync-AppFiles
+$InstalledServerDir = Resolve-InstalledServerDir $InstalledAppDir
 
 $CfExe = Find-Cloudflared
 if ($CfExe) {
@@ -260,21 +275,22 @@ Set-Content $DesktopBat -Encoding ASCII -Value @(
 Ensure-UserPath $BinDir
 
 Write-Host ""
-Write-Host "Installation completed successfully." -ForegroundColor Green
-Write-Host "Application      : $InstalledAppDir"
+Write-Host "Установка завершена." -ForegroundColor Green
+Write-Host "Приложение       : $InstalledAppDir"
+Write-Host "Server module    : $InstalledServerDir"
 Write-Host "Runtime          : $RuntimeDir"
-Write-Host "Command          : repopilot"
-Write-Host "Shortcut         : $DesktopBat"
+Write-Host "Команда          : repopilot"
+Write-Host "Ярлык            : $DesktopBat"
 Write-Host ""
-Write-Host "If the repopilot command is not recognized, please open a new PowerShell window." -ForegroundColor Yellow
+Write-Host "Если команда repopilot не находится в старом окне PowerShell, откройте новое окно." -ForegroundColor Yellow
 Write-Host ""
 
 if ($Start) {
-    Write-Host "Launching RepoPilot Bridge..." -ForegroundColor Green
+    Write-Host "Запускаю RepoPilot Bridge..." -ForegroundColor Green
     powershell -ExecutionPolicy Bypass -File (Join-Path $InstalledAppDir "start.ps1")
     exit $LASTEXITCODE
 }
 
-if (Ask-Yes "Run doctor check now?" $true) {
+if (Ask-Yes "Запустить doctor-проверку сейчас?" $true) {
     powershell -ExecutionPolicy Bypass -File (Join-Path $InstalledAppDir "doctor.ps1")
 }

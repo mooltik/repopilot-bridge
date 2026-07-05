@@ -1,4 +1,5 @@
 import os
+import base64
 import re
 import json
 import time
@@ -15,13 +16,23 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, JSONResponse
 from pydantic import BaseModel, Field
-VERSION = "3.6.9"
-REPO_ROOT = Path(os.environ["REPO_ROOT"]).resolve()
+VERSION = "3.8.6"
+
+def text_env(name: str, default: str = "") -> str:
+    encoded = os.environ.get(f"{name}_B64")
+    if encoded:
+        try:
+            return base64.b64decode(encoded).decode("utf-8")
+        except Exception:
+            pass
+    return os.environ.get(name, default)
+
+REPO_ROOT = Path(text_env("REPO_ROOT")).resolve()
 API_KEY = os.environ["REPO_TOOLS_API_KEY"]
 INITIAL_MODE = os.environ.get("REPO_TOOLS_MODE", "read_only").lower()
 INITIAL_BRANCH = os.environ.get("REPO_TOOLS_BRANCH", "")
-INITIAL_SESSION_TITLE = os.environ.get("REPO_TOOLS_SESSION_TITLE") or os.environ.get("REPO_TOOLS_TASK", "")
-INITIAL_TASK = os.environ.get("REPO_TOOLS_INITIAL_TASK", "")
+INITIAL_SESSION_TITLE = text_env("REPO_TOOLS_SESSION_TITLE", os.environ.get("REPO_TOOLS_TASK", ""))
+INITIAL_TASK = text_env("REPO_TOOLS_INITIAL_TASK", "")
 INITIAL_COMMIT_ALLOWED = os.environ.get("REPO_TOOLS_COMMIT_ALLOWED", "false").lower() == "true"
 HOME_WORK = Path(os.environ.get("REPO_TOOLS_HOME", str(Path.home() / "promptql-repo-tools"))).resolve()
 LOG_FILE = Path(os.environ.get("REPO_TOOLS_LOG_FILE", str(HOME_WORK / "logs" / "repo-tools-v3.jsonl"))).resolve()
@@ -44,7 +55,7 @@ TASK_STATE: Dict[str, Any] = {
 }
 app = FastAPI(
     title="RepoPilot Bridge API",
-    description="Local secure API for AI agents: read/write files, run dev commands, safe git commit, audit logs, and task reports.",
+    description="Локальный защищённый API для AI-агентов: чтение и изменение файлов, запуск dev-команд, безопасный git commit, audit logs и отчёты по задаче.",
     version=VERSION,
 )
 app.add_middleware(
@@ -57,8 +68,8 @@ app.add_middleware(
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request, exc):
-    """Global protection: any unhandled exception returns a structured
-    JSON response instead of failing. The server remains online."""
+    """Глобальная защита: любая необработанная ошибка возвращает структурированный
+    JSON-ответ вместо падения запроса. Сервер продолжает работать."""
     tb = traceback.format_exc()
     try:
         audit("unhandled_error", {
@@ -72,9 +83,9 @@ async def unhandled_exception_handler(request, exc):
         status_code=500,
         content={
             "ok": False,
-            "error": "Internal server error. Server remains online.",
+            "error": "Внутренняя ошибка сервера. Сервер продолжает работать.",
             "detail": str(exc)[:500],
-            "hint": "Retry the request. If it persists, check your parameters or GET /audit.",
+            "hint": "Повторите запрос. Если ошибка повторяется — проверьте параметры запроса или посмотрите GET /audit.",
         },
     )
 
@@ -214,10 +225,10 @@ def audit(action: str, data: Dict[str, Any]):
 def check_auth(x_api_key: Optional[str]):
     if x_api_key != API_KEY:
         audit("auth_failed", {})
-        raise HTTPException(status_code=401, detail="Invalid X-API-Key")
+        raise HTTPException(status_code=401, detail="Неверный X-API-Key")
 def ensure_not_read_only(action: str):
     if mode() == "read_only":
-        raise HTTPException(status_code=403, detail=f"read_only mode blocks {action}")
+        raise HTTPException(status_code=403, detail=f"Режим read_only блокирует {action}")
 def rel_norm(rel: str) -> str:
     return rel.replace("\\", "/").strip("/")
 def path_matches(path: str, patterns: List[str]) -> bool:
@@ -257,38 +268,38 @@ def safe_path(rel: str, for_write: bool = False, allow_generated: bool = False) 
     repo_s = str(REPO_ROOT).lower()
     p_s = str(p).lower()
     if not (p_s == repo_s or p_s.startswith(repo_s + os.sep.lower())):
-        raise HTTPException(status_code=400, detail="Path escapes repository root")
+        raise HTTPException(status_code=400, detail="Путь выходит за пределы корня репозитория")
     if is_sensitive_path(p):
-        raise HTTPException(status_code=403, detail="Sensitive file/path is blocked")
+        raise HTTPException(status_code=403, detail="Заблокирован чувствительный файл/путь")
     if for_write:
         parts = {x.lower() for x in p.relative_to(REPO_ROOT).parts}
         protected = parts & PROTECTED_WRITE_DIRS
         if protected:
             if not (allow_generated and path_matches(rel, GENERATED_PATTERNS)):
-                raise HTTPException(status_code=403, detail="Write to protected directory is blocked")
+                raise HTTPException(status_code=403, detail="Заблокирована запись в защищённую директорию")
     return p
 def hard_block_reason(cmd: str) -> Optional[str]:
     c = cmd.lower().strip()
     for fragment in SENSITIVE_COMMAND_FRAGMENTS:
-        # Match by token boundaries rather than substrings: words like
-        # "passwords" or "password-validation" inside arguments should not
-        # block legitimate commands, but ".env", "id_rsa", etc. as
-        # standalone names/paths are still blocked.
+        # Совпадение по границам токена, а не по подстроке: слова вроде
+        # "passwords" или "password-validation" внутри аргументов не должны
+        # блокировать легитимные команды, но ".env", "id_rsa" и т.п. как
+        # отдельные имена/пути блокируются по-прежнему.
         boundary = r"(^|[\s\\/\"'=:,])" + re.escape(fragment) + r"($|[\s\\/\"'.:,])"
         if re.search(boundary, c):
-            return f"Sensitive fragment blocked: {fragment}"
+            return f"Чувствительный фрагмент заблокирован: {fragment}"
     for pattern in HARD_BLOCK_COMMAND_PATTERNS:
         if re.search(pattern, c, flags=re.IGNORECASE):
-            return f"Dangerous command blocked by pattern: {pattern}"
+            return f"Опасная команда заблокирована по шаблону: {pattern}"
     return None
 def autopilot_allowed(cmd: str) -> bool:
     c = cmd.lower().strip()
 
-    # autopilot mode uses a blocklist:
-    # the model can run standard build/dev commands,
-    # RepoPilot blocks only dangerous git/system operations and secret leaks.
-    # General dangerous patterns (npm publish, pip upload, twine upload, format, rmdir system32)
-    # are already checked in hard_block_reason via HARD_BLOCK_COMMAND_PATTERNS.
+    # Режим autopilot использует чёрный список:
+    # модель может запускать обычные команды сборки/разработки,
+    # RepoPilot блокирует только опасные git/системные операции и утечку секретов.
+    # Общие опасные паттерны (npm publish, pip upload, twine upload, format, rmdir system32)
+    # уже проверяются в hard_block_reason через HARD_BLOCK_COMMAND_PATTERNS.
     blocked_patterns = [
         r"\bgit\s+push\b",
         r"\bgit\s+add\b",
@@ -326,14 +337,14 @@ def autopilot_allowed(cmd: str) -> bool:
         if re.search(pattern, c, flags=re.IGNORECASE):
             return False
 
-    # The command is executed via cmd /d /s /c, so shell metacharacters
-    # (&&, ||, |, ;, ^, redirections <>, %VAR%, newline) allow appending
-    # an arbitrary command to an allowed prefix
-    # (e.g. "npm run build && del /q file"). Block them in autopilot.
+    # Команда исполняется через cmd /d /s /c, поэтому метасимволы оболочки
+    # (&&, ||, |, ;, ^, перенаправления <>, %VAR%, перевод строки) позволяют
+    # прицепить произвольную команду к разрешённому префиксу
+    # (например: "npm run build && del /q file"). Блокируем их в autopilot.
     if re.search(r"[&|;^<>%\r\n]", c):
         return False
 
-    # Extra check against allowed prefixes list
+    # Дополнительная проверка по белому списку разрешённых префиксов
     allowed = any(c.startswith(prefix.lower()) for prefix in AUTOPILOT_ALLOWED_PREFIXES)
     if not allowed:
         return False
@@ -415,7 +426,7 @@ def run_raw(args: List[str], timeout: int = 7200, capture_file: Optional[Path] =
             "exitCode": 127,
             "elapsedSeconds": round(time.time() - started, 2),
             "stdout": "",
-            "stderr": f"Command not found: {e}",
+            "stderr": f"Команда не найдена: {e}",
             "error": "command_not_found",
         }
     except OSError as e:
@@ -424,7 +435,7 @@ def run_raw(args: List[str], timeout: int = 7200, capture_file: Optional[Path] =
             "exitCode": 126,
             "elapsedSeconds": round(time.time() - started, 2),
             "stdout": "",
-            "stderr": f"Error starting command: {e}",
+            "stderr": f"Ошибка запуска команды: {e}",
             "error": "os_error",
         }
 def run_cmd(cmd: str, timeout: int = 7200, capture_file: Optional[Path] = None, tail: int = DEFAULT_TAIL) -> Dict[str, Any]:
@@ -437,7 +448,7 @@ def current_branch() -> str:
 def require_promptql_branch():
     br = current_branch()
     if not br.startswith("promptql/"):
-        raise HTTPException(status_code=403, detail=f"Safe git modifications require promptql/* branch. Current branch: {br}")
+        raise HTTPException(status_code=403, detail=f"Безопасные git-изменения требуют ветку promptql/*. Текущая ветка: {br}")
     return br
 def changed_files_porcelain() -> List[Dict[str, str]]:
     r = run_git(["status", "--porcelain=v1"], timeout=120)
@@ -470,9 +481,9 @@ def scan_secret_content(path: Path) -> Optional[str]:
     if path.stat().st_size > 2_000_000:
         return None
     text = path.read_text(encoding="utf-8", errors="replace")
-    # Markers are collected by concatenation so that the scanner doesn't trigger on itself:
-    # this file contains a list of markers, and a literal write of /git/commit
-    # would block committing the server's own code.
+    # Маркеры собраны конкатенацией, чтобы сканер не срабатывал на самого себя:
+    # этот файл содержит список маркеров, и при буквальной записи /git/commit
+    # блокировал бы коммит собственного кода сервера.
     _pk = "-----BEGIN " + "PRIVATE KEY-----"
     _opk = "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
     high_confidence_strings = [
@@ -486,9 +497,9 @@ def scan_secret_content(path: Path) -> Optional[str]:
     ]
     for marker in high_confidence_strings:
         if marker in text:
-            return f"Found high-confidence secret marker: {marker}"
+            return f"Найден высокодоверительный маркер секрета: {marker}"
     if re.search(r"sk-[A-Za-z0-9_-]{20,}", text):
-        return "Found high-confidence secret marker in OpenAI style"
+        return "Найден высокодоверительный маркер секрета в стиле OpenAI"
     return None
 def collect_project_info() -> Dict[str, Any]:
     project: Dict[str, Any] = {"repoRoot": str(REPO_ROOT), "files": {}}
@@ -554,14 +565,14 @@ def collect_project_info() -> Dict[str, Any]:
 def build_tree_dir(rel_dir: str, max_files: int = 20000) -> Dict[str, Any]:
     base = safe_path(rel_dir) if rel_dir else REPO_ROOT
     if not base.is_dir():
-        raise HTTPException(status_code=404, detail="Directory not found")
+        raise HTTPException(status_code=404, detail="Директория не найдена")
     directories = []
     files = []
     count = 0
     try:
         entries = sorted(base.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
     except PermissionError:
-        raise HTTPException(status_code=403, detail="No access to directory")
+        raise HTTPException(status_code=403, detail="Нет доступа к директории")
     for entry in entries:
         if entry.name in IGNORED_DIRS_FOR_TREE:
             continue
@@ -637,12 +648,12 @@ def cleanup_generated_internal() -> Dict[str, Any]:
 class ReadFilesBody(BaseModel):
     paths: List[str]
 class SearchFilesQuery:
-    q: str = Query(..., min_length=1, description="Search query string for file content")
-    glob: Optional[str] = Query("*", description="File glob mask, e.g. *.fs")
-    max_files: int = Query(100, ge=1, le=500, description="Max files in result")
+    q: str = Query(..., min_length=1, description="Строка поиска по содержимому файлов")
+    glob: Optional[str] = Query("*", description="Glob-маска файлов, например *.fs")
+    max_files: int = Query(100, ge=1, le=500, description="Максимальное количество файлов в результате")
 class TreeDirQuery:
-    path: Optional[str] = Query("", description="Relative path to directory")
-    max_files: int = Query(20000, ge=1, le=100000, description="Max files in directory tree")
+    path: Optional[str] = Query("", description="Относительный путь к директории")
+    max_files: int = Query(20000, ge=1, le=100000, description="Максимальное количество файлов в дереве")
 class WriteFileBody(BaseModel):
     path: str
     content: str
@@ -672,7 +683,7 @@ def root():
     return {
         "name": "RepoPilot Bridge",
         "version": VERSION,
-        "message": "RepoPilot Bridge started. To verify, use /health with X-API-Key header.",
+        "message": "RepoPilot Bridge запущен. Для проверки используйте /health с заголовком X-API-Key.",
         "docs": "/docs",
         "openapi": "/openapi.json",
     }
@@ -716,7 +727,7 @@ def task_start(body: TaskStartBody, x_api_key: Optional[str] = Header(None, alia
     check_auth(x_api_key)
     if body.mode:
         if body.mode not in ["read_only", "autopilot", "full"]:
-            raise HTTPException(status_code=400, detail="Invalid mode value")
+            raise HTTPException(status_code=400, detail="Некорректный режим mode")
         TASK_STATE["mode"] = body.mode
     TASK_STATE["task"] = body.task
     TASK_STATE["status"] = "running"
@@ -777,9 +788,9 @@ def read_file(path: str, x_api_key: Optional[str] = Header(None, alias="X-API-Ke
     check_auth(x_api_key)
     p = safe_path(path)
     if not p.exists() or not p.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=404, detail="Файл не найден")
     if p.stat().st_size > MAX_FILE_SIZE:
-        raise HTTPException(status_code=413, detail="File is too large")
+        raise HTTPException(status_code=413, detail="Файл слишком большой")
     content = p.read_text(encoding="utf-8", errors="replace")
     audit("read_file", {"path": path, "chars": len(content)})
     return {"path": rel_norm(path), "content": content}
@@ -788,24 +799,24 @@ def write_file(body: WriteFileBody, x_api_key: Optional[str] = Header(None, alia
     check_auth(x_api_key)
     ensure_not_read_only("POST /file")
     if is_agent_helper_path(body.path):
-        raise HTTPException(status_code=403, detail="Helper scripts for commit/push/check are blocked. Use /run for validation and /git/commit for commits.")
+        raise HTTPException(status_code=403, detail="Служебные helper-скрипты для commit/push/check запрещены. Используйте /run для проверок и /git/commit для коммита.")
     p = safe_path(body.path, for_write=True)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(body.content, encoding="utf-8")
     except OSError as e:
-        raise HTTPException(status_code=409, detail=f"Failed to write file (busy or disk unavailable): {e}")
+        raise HTTPException(status_code=409, detail=f"Не удалось записать файл (возможно, занят другим процессом или диск недоступен): {e}")
     audit("write_file", {"path": body.path, "chars": len(body.content)})
     return {"ok": True, "path": rel_norm(body.path)}
 @app.post("/files/batch-write")
 def batch_write(body: BatchWriteBody, x_api_key: Optional[str] = Header(None, alias="X-API-Key")):
     check_auth(x_api_key)
     ensure_not_read_only("POST /files/batch-write")
-    # Validate all paths first, then write - ensures no partial writes on error
+    # Сначала валидируем все пути, потом пишем — чтобы отказ валидации не оставлял частичную запись
     checked = []
     for item in body.files:
         if is_agent_helper_path(item.path):
-            raise HTTPException(status_code=403, detail=f"Helper script is blocked: {item.path}. Use /run for verification and /git/commit to commit.")
+            raise HTTPException(status_code=403, detail=f"Служебный helper-скрипт запрещён: {item.path}. Используйте /run для проверок и /git/commit для коммита.")
         checked.append((item, safe_path(item.path, for_write=True)))
     written = []
     errors = []
@@ -826,13 +837,13 @@ def delete_file(path: str, x_api_key: Optional[str] = Header(None, alias="X-API-
     ensure_not_read_only("DELETE /file")
     p = safe_path(path, for_write=True)
     if not p.exists():
-        raise HTTPException(status_code=404, detail="File not found")
+        raise HTTPException(status_code=404, detail="Файл не найден")
     if not p.is_file():
-        raise HTTPException(status_code=403, detail="Deleting directories via this endpoint is forbidden")
+        raise HTTPException(status_code=403, detail="Удаление директорий через этот endpoint запрещено")
     try:
         p.unlink()
     except OSError as e:
-        raise HTTPException(status_code=409, detail=f"Failed to delete file (possibly locked/busy): {e}")
+        raise HTTPException(status_code=409, detail=f"Не удалось удалить файл (возможно, занят другим процессом): {e}")
     audit("delete_file", {"path": path})
     return {"ok": True, "deleted": rel_norm(path)}
 @app.post("/run")
@@ -841,18 +852,18 @@ def run_command(body: RunBody, x_api_key: Optional[str] = Header(None, alias="X-
     ensure_not_read_only("POST /run")
     cmd = body.cmd.strip()
     if not cmd:
-        raise HTTPException(status_code=400, detail="Empty command")
+        raise HTTPException(status_code=400, detail="Пустая команда")
     reason = hard_block_reason(cmd)
     if reason:
         audit("run_blocked", {"cmd": cmd, "reason": reason})
         raise HTTPException(status_code=403, detail=reason)
     helper = command_mentions_agent_helper(cmd)
     if helper:
-        reason = f"Helper script execution is blocked: {helper}. Use /run directly and /git/commit for commits."
+        reason = f"Запуск служебного helper-скрипта запрещён: {helper}. Используйте /run для прямой проверки и /git/commit для коммита."
         audit("run_blocked_helper", {"cmd": cmd, "helper": helper, "reason": reason})
         raise HTTPException(status_code=403, detail=reason)
     if mode() == "autopilot" and not autopilot_allowed(cmd):
-        reason = "Command blocked in autopilot mode. Use a specific endpoint like /git/commit or switch to full mode."
+        reason = "Команда заблокирована в режиме autopilot. Используйте специализированный endpoint, например /git/commit, или переключитесь в режим full."
         audit("run_blocked_autopilot", {"cmd": cmd, "reason": reason})
         raise HTTPException(status_code=403, detail=reason)
     timeout = body.timeoutSeconds or 7200
@@ -924,7 +935,7 @@ def git_restore(body: GitRestoreBody, x_api_key: Optional[str] = Header(None, al
         path = rel_norm(path)
         safe_path(path, for_write=True, allow_generated=True)
         if not path_matches(path, GENERATED_PATTERNS):
-            raise HTTPException(status_code=403, detail=f"Restoring non-generated path is blocked via this endpoint: {path}")
+            raise HTTPException(status_code=403, detail=f"Отказано в восстановлении не-сгенерированного пути через этот endpoint: {path}")
         r = run_git(["restore", "--", path], timeout=120)
         restored.append({"path": path, "exitCode": r.get("exitCode")})
     audit("git_restore", {"restored": restored})
@@ -934,57 +945,57 @@ def git_commit(body: GitCommitBody, x_api_key: Optional[str] = Header(None, alia
     check_auth(x_api_key)
     ensure_not_read_only("POST /git/commit")
     if mode() == "autopilot" and not bool(TASK_STATE.get("commitAllowed")):
-        raise HTTPException(status_code=403, detail="Git commit is blocked in autopilot mode for this session")
+        raise HTTPException(status_code=403, detail="Git commit запрещён в режиме autopilot для этой сессии")
     br = require_promptql_branch()
     message = body.message.strip()
     if not message:
-        raise HTTPException(status_code=400, detail="Commit message is empty")
+        raise HTTPException(status_code=400, detail="Сообщение коммита пустое")
     include = [rel_norm(p) for p in body.include]
     if not include:
-        raise HTTPException(status_code=400, detail="No files specified for commit")
+        raise HTTPException(status_code=400, detail="Не указаны файлы для коммита")
     for p in include:
         safe = safe_path(p)
         if is_sensitive_path(safe):
-            raise HTTPException(status_code=403, detail=f"Sensitive path cannot be committed: {p}")
+            raise HTTPException(status_code=403, detail=f"Чувствительный путь не может быть закоммичен: {p}")
         secret = scan_secret_content(safe)
         if secret:
-            raise HTTPException(status_code=403, detail=f"Secret scanner blocked {p}: {secret}")
+            raise HTTPException(status_code=403, detail=f"Сканирование секретов заблокировало {p}: {secret}")
         if path_matches(p, GENERATED_PATTERNS):
-            raise HTTPException(status_code=403, detail=f"Generated/temporary file cannot be committed: {p}")
+            raise HTTPException(status_code=403, detail=f"Сгенерированный/временный файл не может быть закоммичен: {p}")
     cleanup_result = None
     if body.cleanupGenerated:
         cleanup_result = cleanup_generated_internal()
-    # Record what was staged before our reset and return it in the response
-    # (unstagedByCommit) - so that removing manually staged files is transparent.
+    # Фиксируем, что было в staged до нашего reset, и возвращаем это в ответе
+    # (unstagedByCommit) — чтобы снятие вручную застейдженных файлов не было молчаливым.
     pre_staged_r = run_git(["diff", "--cached", "--name-only"], timeout=120)
     previously_staged = [rel_norm(x) for x in pre_staged_r.get("stdout", "").splitlines() if x.strip()]
     run_git(["reset", "--"], timeout=120)
     add_result = run_git(["add", "--"] + include, timeout=120)
     if add_result.get("exitCode") != 0:
-        raise HTTPException(status_code=500, detail={"stageFailed": add_result, "message": "git add stage failed"})
+        raise HTTPException(status_code=500, detail={"stageFailed": add_result, "message": "Этапа git add не удалось выполнить"})
     cached = run_git(["diff", "--cached", "--name-only"], timeout=120)
     staged = [rel_norm(x) for x in cached.get("stdout", "").splitlines() if x.strip()]
     allowed = set(include)
     extra = [x for x in staged if x not in allowed]
     if extra:
         run_git(["reset", "--"], timeout=120)
-        raise HTTPException(status_code=403, detail=f"Committing unexpected staged files is blocked: {extra}")
+        raise HTTPException(status_code=403, detail=f"Отказано в коммите неожиданных staged файлов: {extra}")
     if not staged:
-        raise HTTPException(status_code=400, detail="No files in staged to commit")
+        raise HTTPException(status_code=400, detail="Нет файлов в staged для коммита")
     check = run_git(["diff", "--cached", "--check"], timeout=120)
     if check.get("exitCode") != 0:
         run_git(["reset", "--"], timeout=120)
-        raise HTTPException(status_code=400, detail={"diffCheckFailed": check, "message": "diff check failed with errors"})
+        raise HTTPException(status_code=400, detail={"diffCheckFailed": check, "message": "Проверка diff завершилась с ошибками"})
     precheck_result = None
     if body.runPreCommitChecks:
         precheck_file = REPO_ROOT / ".promptql" / "runs" / ("precommit-" + uuid.uuid4().hex[:10] + ".txt")
         precheck_result = run_cmd(PRECHECK_CMD, timeout=3600, capture_file=precheck_file, tail=DEFAULT_TAIL)
         if precheck_result.get("exitCode") != 0:
             run_git(["reset", "--"], timeout=120)
-            raise HTTPException(status_code=400, detail={"preCommitChecksFailed": precheck_result, "message": "Pre-commit checks failed"})
+            raise HTTPException(status_code=400, detail={"preCommitChecksFailed": precheck_result, "message": "Предварительные проверки не пройдены"})
     commit_result = run_git(["commit", "-m", message], timeout=300)
     if commit_result.get("exitCode") != 0:
-        raise HTTPException(status_code=500, detail={"commitFailed": commit_result, "message": "Git commit failed"})
+        raise HTTPException(status_code=500, detail={"commitFailed": commit_result, "message": "Git commit не выполнен"})
     log_result = run_git(["log", "-1", "--stat", "--oneline"], timeout=120)
     status_result = run_git(["status", "--short", "--branch"], timeout=120)
     hash_result = run_git(["rev-parse", "--short", "HEAD"], timeout=60)
@@ -1040,13 +1051,13 @@ def read_files(body: ReadFilesBody, x_api_key: Optional[str] = Header(None, alia
             out.append({"path": rel, "content": None, "error": e.detail})
             continue
         if not p.exists():
-            out.append({"path": rel, "content": None, "error": "File not found"})
+            out.append({"path": rel, "content": None, "error": "Файл не найден"})
             continue
         if not p.is_file():
-            out.append({"path": rel, "content": None, "error": "Path is not a file"})
+            out.append({"path": rel, "content": None, "error": "Путь не является файлом"})
             continue
         if p.stat().st_size > MAX_FILE_SIZE:
-            out.append({"path": rel, "content": None, "error": "File too large"})
+            out.append({"path": rel, "content": None, "error": "Файл слишком большой"})
             continue
         content = p.read_text(encoding="utf-8", errors="replace")
         out.append({"path": rel, "content": content, "error": None})
@@ -1055,9 +1066,9 @@ def read_files(body: ReadFilesBody, x_api_key: Optional[str] = Header(None, alia
 
 @app.get("/files/search")
 def files_search(
-    q: str = Query(..., min_length=1, description="Search query string"),
-    glob: Optional[str] = Query("*", description="File glob mask"),
-    max_files: int = Query(100, ge=1, le=500, description="Max files"),
+    q: str = Query(..., min_length=1, description="Строка поиска"),
+    glob: Optional[str] = Query("*", description="Glob-маска файлов"),
+    max_files: int = Query(100, ge=1, le=500, description="Максимум файлов"),
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
 ):
     check_auth(x_api_key)
@@ -1074,8 +1085,8 @@ def project_info(x_api_key: Optional[str] = Header(None, alias="X-API-Key")):
 
 @app.get("/tree/dir")
 def tree_dir(
-    path: Optional[str] = Query("", description="Relative path to directory"),
-    max_files: int = Query(20000, ge=1, le=100000, description="Max items"),
+    path: Optional[str] = Query("", description="Относительный путь к директории"),
+    max_files: int = Query(20000, ge=1, le=100000, description="Максимум элементов"),
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
 ):
     check_auth(x_api_key)
@@ -1093,7 +1104,7 @@ def run_allowed(x_api_key: Optional[str] = Header(None, alias="X-API-Key")):
     elif current == "autopilot":
         prefixes = list(AUTOPILOT_ALLOWED_PREFIXES)
     else:
-        prefixes = ["* (full mode: commands pass hard blocklist, but no prefix constraints)"]
+        prefixes = ["* (полный режим: команды проходят жёсткую блокировку, но нет ограничения по префиксам)"]
     return {"mode": current, "allowedPrefixes": prefixes}
 
 

@@ -1,6 +1,6 @@
 param(
-    [string]$Repository = "mooltik/repopilot-bridge",
-    [string]$Branch = "main",
+    [string]$Repository = "Yahor777/repopilot-bridge",
+    [string]$Branch = "v3.8.6",
     [switch]$Clean
 )
 
@@ -17,7 +17,8 @@ $ConfigDir = Join-Path $env:APPDATA "RepoPilotBridge"
 $SourceDir = Join-Path $AppRoot "source"
 $ZipPath = Join-Path $env:TEMP ("repopilot-bridge-" + [guid]::NewGuid().ToString("N") + ".zip")
 $ExtractDir = Join-Path $env:TEMP ("repopilot-bridge-" + [guid]::NewGuid().ToString("N"))
-$ZipUrl = "https://codeload.github.com/$Repository/zip/refs/heads/$Branch"
+$ZipRefKind = if ($Branch -match "^v?\d+\.\d+\.\d+") { "tags" } else { "heads" }
+$ZipUrl = "https://codeload.github.com/$Repository/zip/refs/$ZipRefKind/$Branch"
 
 function Remove-PathIfExists($path) {
     if (Test-Path -LiteralPath $path) {
@@ -26,14 +27,14 @@ function Remove-PathIfExists($path) {
 }
 
 Write-Host ""
-Write-Host "RepoPilot Bridge: download and launch" -ForegroundColor Cyan
+Write-Host "RepoPilot Bridge: download and start" -ForegroundColor Cyan
 Write-Host "----------------------------------------" -ForegroundColor DarkCyan
-Write-Host "Repository: https://github.com/$Repository"
-Write-Host "Branch    : $Branch"
+Write-Host ("Repository: https://github.com/{0}" -f $Repository)
+Write-Host ("Version/ref: {0}" -f $Branch)
 Write-Host ""
 
 if ($Clean) {
-    Write-Host "Clean reinstall: deleting old local RepoPilot Bridge files..." -ForegroundColor Yellow
+    Write-Host "Clean reinstall: removing old local RepoPilot Bridge files..." -ForegroundColor Yellow
     Remove-PathIfExists $ConfigDir
     Remove-PathIfExists $AppRoot
 }
@@ -50,7 +51,7 @@ try {
 
     $repoDir = Get-ChildItem -LiteralPath $ExtractDir -Directory | Select-Object -First 1
     if (!$repoDir) {
-        throw "Project folder not found in GitHub archive."
+        throw "GitHub archive did not contain a project directory."
     }
 
     Remove-PathIfExists $SourceDir
@@ -61,10 +62,10 @@ try {
 
     $installer = Join-Path $SourceDir "install.ps1"
     if (!(Test-Path -LiteralPath $installer)) {
-        throw "install.ps1 not found after extraction: $installer"
+        throw ("install.ps1 was not found after extraction: {0}" -f $installer)
     }
 
-    Write-Host "Running installation..." -ForegroundColor Green
+    Write-Host "Starting installer..." -ForegroundColor Green
     powershell -NoProfile -ExecutionPolicy Bypass -File $installer -Start
     exit $LASTEXITCODE
 }

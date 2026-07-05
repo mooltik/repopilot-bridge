@@ -1,65 +1,65 @@
-# Troubleshooting
+# Диагностика
 
 ## HTTP 401
 
-Invalid `X-API-Key`.
+Неверный `X-API-Key`.
 
-Copy the key from the launcher again and reconnect the integration. Do not send the key as a plain message in the chat.
+Скопируйте ключ из лаунчера заново и переподключите интеграцию. Не отправляйте ключ обычным сообщением в чат.
 
 ## HTTP 403
 
-Action blocked by RepoPilot policy.
+Действие заблокировано политикой RepoPilot.
 
-Common reasons:
+Частые причины:
 
-- safe review (read-only) mode is selected;
-- attempt to read `.env` or another sensitive file;
-- the path is outside the selected repository;
-- the agent is trying to perform a direct `git commit` instead of `/git/commit`;
-- the agent is trying to perform `git push`;
-- the command is not allowed in `Autopilot` mode.
+- выбран режим только для чтения;
+- попытка прочитать `.env` или другой чувствительный файл;
+- путь выходит за пределы выбранного репозитория;
+- агент пытается выполнить прямой `git commit` вместо `/git/commit`;
+- агент пытается выполнить `git push`;
+- команда не разрешена в режиме `Автопилот`.
 
 ## HTTP 530 / Cloudflare 1033
 
-The tunnel URL has expired or the local server/tunnel is not running.
+URL туннеля устарел или локальный сервер/туннель не запущен.
 
-Restart RepoPilot Bridge and update the OpenAPI integration with the new tunnel URL.
+Перезапустите RepoPilot Bridge и обновите OpenAPI-интеграцию новым tunnel URL.
 
-## AI agent asks for confirmation on every HTTP call
+## AI-инструмент спрашивает подтверждение на каждый HTTP-вызов
 
-For the `repo-tools` integration, select permanent permission in the current chat/project if your AI tool supports it.
+Для интеграции `repo-tools` выберите постоянное разрешение в текущем чате/проекте, если ваш AI-инструмент это поддерживает.
 
-## The tunnel URL changes constantly
+## URL туннеля постоянно меняется
 
-Quick Cloudflare tunnels are temporary. This is normal. Each new launch will generate a new URL, which needs to be updated in the integration settings.
+Быстрые Cloudflare tunnels временные. Это нормально. Каждый новый запуск может выдавать новый URL, его нужно обновить в интеграции.
 
-## Server started, but AI tool does not connect
+## Сервер запустился, но AI-инструмент не подключается
 
-Make sure both windows are open:
+Проверьте, что открыты оба окна:
 
-- `RepoPilot: server`;
-- `RepoPilot: tunnel`.
+- `RepoPilot: сервер`;
+- `RepoPilot: туннель`.
 
-Also, make sure the integration specifies:
+Также проверьте, что в интеграции указан:
 
-- `base_url`: tunnel URL without `/openapi.json`;
+- `base_url`: tunnel URL без `/openapi.json`;
 - `api_docs_url`: tunnel URL + `/openapi.json`;
-- auth header: `X-API-Key`.
+- header auth: `X-API-Key`.
 
-## The `repopilot` command is not found
+## Команда `repopilot` не найдена
 
-After installation, open a new PowerShell window. If that doesn't work, run:
+После установки откройте новое окно PowerShell. Если не помогло, запустите:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\RepoPilotBridge\bin\repopilot.ps1"
 ```
 
-## Doctor check fails
+## Doctor падает
 
-Run:
+Запустите:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\doctor.ps1
 ```
 
-A path to the report will be displayed at the end. When asking for help, please attach the `[FAIL]` lines and the path to the report.
+В конце будет путь к отчёту. При обращении за помощью приложите строку `[FAIL]` и путь к отчёту.

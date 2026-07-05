@@ -1,117 +1,125 @@
 # RepoPilot Bridge
 
-**RepoPilot Bridge** is a local, secure bridge between an AI coding agent and your Git repository.
+**RepoPilot Bridge** — локальный защищённый мост между AI coding agent и вашим Git-репозиторием.
 
-You run RepoPilot Bridge on your machine, select a local project, and the AI agent gets HTTP/OpenAPI access restricted strictly to the selected repository. The agent can read code, write files, run tests/checks, view diffs, clean temporary files, and perform commits via a secure endpoint.
+Вы запускаете RepoPilot Bridge на своём компьютере, выбираете локальный проект, а ИИ-агент получает HTTP/OpenAPI-доступ только к выбранному репозиторию. Он может читать код, вносить изменения, запускать проверки, смотреть diff, очищать временные файлы и делать commit через безопасный endpoint.
 
-All interfaces, console outputs, prompts, logs, and API messages operate in English. Technical OpenAPI endpoint names remain standard to ensure predictable tool integration.
+Интерфейс запуска, подсказки, документация и сообщения API ориентированы на русский язык. Технические имена endpoint-ов остаются английскими, чтобы OpenAPI-интеграции работали предсказуемо.
 
-## Key Features
+## Возможности
 
-- Connect a local Git repository to any remote or local AI coding agent.
-- Ephemeral Cloudflare Tunnel to expose your local API to external AI services.
-- Endpoint authorization secured via custom `X-API-Key` headers.
-- Multi-tier operation modes: `Read Only`, `Autopilot`, and `Full`.
-- Automatic blocking of sensitive paths like `.env` files, SSH keys, cookies, tokens, and private keys (`.pem`, `.key`, etc.).
-- Absolute blocking of out-of-boundary path traversal.
-- Absolute blocking of `git push`, remote mutations, and destructive system commands.
-- Secure, validated commits via the `/git/commit` endpoint.
-- Blocking of unexpected helper/agent scripts (e.g. `commit2.py`, `push_and_check.py`).
-- Detailed audit logging, runtime logs, task reports, and environment integrity self-checks (`doctor`).
-- Remembers previously linked repository paths.
-- Global `repopilot` command for quick access after installation.
+- Подключение локального Git-репозитория к AI coding agent.
+- Временный Cloudflare Tunnel для доступа из внешнего AI-инструмента.
+- Защита каждого рабочего endpoint-а через `X-API-Key`.
+- Режимы `Безопасный просмотр`, `Автопилот` и `Полный режим`.
+- Блокировка `.env`, приватных ключей, token/cookie-файлов и выхода за пределы репозитория.
+- Блокировка `git push`, изменения remotes и опасных системных команд.
+- Безопасный commit только через `/git/commit`.
+- Запрет служебных helper-скриптов агента вроде `commit2.py` и `push_and_check.py`.
+- Audit logs, task reports и doctor-проверка установки.
+- Запоминание ранее добавленных репозиториев.
+- Глобальная команда `repopilot` после установки.
 
-## Quick Start
+## Быстрый старт
 
-Open PowerShell and execute the one-line command below:
+Откройте PowerShell и выполните одну команду:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/mooltik/repopilot-bridge/main/bootstrap.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Yahor777/repopilot-bridge/v3.8.6/bootstrap.ps1 | iex"
 ```
 
-This bootstrap script downloads RepoPilot Bridge from GitHub, installs Python and all necessary dependencies, configures the global `repopilot` command path, and starts the launcher immediately.
+Эта команда скачает RepoPilot Bridge с GitHub, установит зависимости, создаст глобальную команду `repopilot` и сразу запустит лаунчер.
 
-Once installed, future launches are as simple as running:
+После установки для следующих запусков достаточно:
 
 ```powershell
 repopilot
 ```
 
-If your terminal session was not refreshed to recognize the new global command, open a new PowerShell window or execute directly from your repository copy:
+Если старое окно PowerShell не видит команду, откройте новое окно или запустите напрямую:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-For a clean re-installation:
+Для чистой переустановки одной командой:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/mooltik/repopilot-bridge/main/bootstrap-clean.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Yahor777/repopilot-bridge/v3.8.6/bootstrap-clean.ps1 | iex"
 ```
 
-For local development execution from this repository:
+Локальный вариант для разработки из папки репозитория:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Start
 ```
 
-For a comprehensive guide, see [QUICKSTART.md](QUICKSTART.md).
+Подробная короткая инструкция: [QUICKSTART.md](QUICKSTART.md).
 
-## Operational Modes
+## Режимы
 
-### Read Only
-The agent is restricted to file and folder reading. Writing files, deleting files, or executing console commands is completely disabled.
+### Безопасный просмотр
 
-### Autopilot
-The recommended mode for typical AI agent development. RepoPilot creates a secure development branch prefix `promptql/*`, allowing the agent to modify files, run validation commands, and stage/commit changes via the secure `/git/commit` endpoint. Direct command execution of `git push` is blocked.
+Только чтение. Агент может изучать структуру проекта и файлы, но не может писать файлы или запускать команды.
 
-### Full
-An advanced execution mode within the repository root. This is suitable for complex refactoring/build steps but requires caution, as project-level build or test scripts still run under your user shell environment.
+### Автопилот
 
-## Connecting Your AI Agent
+Рекомендуемый режим для обычной разработки. RepoPilot создаёт ветку `promptql/*`, агент может менять файлы, запускать dev-команды и делать commit через `/git/commit`.
 
-Upon launch, RepoPilot Bridge prints:
-- Tunnel URL
-- `X-API-Key`
-- Connection Prompts
-- Task Templates
+`git push` всегда заблокирован.
 
-The task session title you enter in the console is solely used to label local logs and restore active sessions. Actual task instructions should be sent directly to your AI client or pasted into the task template before initiating.
+### Полный режим
 
-In PromptQL or any other OpenAPI-compatible agent, configure:
-- `base_url`: Tunnel URL
-- `api_docs_url`: `<Tunnel URL>/openapi.json`
-- Auth Header: `X-API-Key`
-- Ensure you input the API key in the secure header field, not as plain text inside prompt messages.
+Расширенный режим внутри выбранного репозитория. Он полезен для сложных задач, но требует понимания рисков: build/test-скрипты проекта всё равно могут выполнять произвольный код.
 
-## Diagnostic Checks
+## Как подключить AI-инструмент
 
-Verify installation integrity and dependency health using:
+После запуска RepoPilot открывает менеджер сессий. В нём можно создать новую сессию (`N`), открыть существующую сессию номером, копировать данные подключения (`C`, `T`, `K`, `P`, `A`), смотреть логи (`L`) и останавливать выбранную сессию (`S`).
+
+Для каждой сессии RepoPilot показывает:
+
+- URL туннеля;
+- `X-API-Key`;
+- prompt подключения;
+- шаблон задачи.
+
+Сервер RepoPilot и Cloudflare tunnel запускаются скрыто в фоне. Если выйти из менеджера через `Q`, сессии продолжат работать; повторный запуск `repopilot` снова откроет менеджер.
+
+Название, которое вы вводите в RepoPilot при старте, - это только название сессии для истории и возврата к запуску. Настоящее ТЗ пишите отдельным сообщением в PromptQL или вставляйте в шаблон задачи перед отправкой AI.
+
+В PromptQL или другом OpenAPI-клиенте используйте:
+
+- `base_url`: URL туннеля;
+- `api_docs_url`: `<URL туннеля>/openapi.json`;
+- auth header: `X-API-Key`;
+- значение ключа вставляйте только в защищённое поле интеграции, не обычным сообщением в чат.
+
+## Проверка установки
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\doctor.ps1
 ```
 
-To run diagnostics non-interactively (without waiting for keypress):
+Для автоматического запуска без ожидания Enter:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\doctor.ps1 -NoPause
 ```
 
-## Storage Locations
+## Где хранятся данные
 
-- Link repository list: `%APPDATA%\RepoPilotBridge\repos.json`
-- App runtime, log history, and python virtualenv: `%LOCALAPPDATA%\RepoPilotBridge`
-- Doctor diagnostic reports: `%LOCALAPPDATA%\RepoPilotBridge\doctor`
+- Список проектов: `%APPDATA%\RepoPilotBridge\repos.json`
+- Runtime, virtualenv, логи и установленная копия приложения: `%LOCALAPPDATA%\RepoPilotBridge`
+- Отчёты doctor: `%LOCALAPPDATA%\RepoPilotBridge\doctor`
 
-## Documentation
+## Документация
 
-- [QUICKSTART.md](QUICKSTART.md) — Quick launch guide.
-- [SECURITY.md](SECURITY.md) — Security model and restrictions.
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — FAQ and error resolutions.
-- [CONTRIBUTING.md](CONTRIBUTING.md) — How to contribute.
-- [CHANGELOG.md](CHANGELOG.md) — Version history.
+- [QUICKSTART.md](QUICKSTART.md) — короткий запуск.
+- [SECURITY.md](SECURITY.md) — модель безопасности и ограничения.
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — частые ошибки.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — как развивать проект.
+- [CHANGELOG.md](CHANGELOG.md) — история заметных изменений.
 
-## License
+## Лицензия
 
-See [LICENSE](LICENSE).
+См. [LICENSE](LICENSE).
