@@ -25,7 +25,7 @@ function Resolve-ServerDir($root) {
             return (Resolve-Path -LiteralPath $candidate).Path
         }
     }
-    throw "repo_tools.py не найден. Проверенные папки: $($candidates -join ', ')"
+    throw "repo_tools.py not found. Searched folders: $($candidates -join ', ')"
 }
 
 $ServerDir = Resolve-ServerDir $Root
@@ -35,10 +35,10 @@ New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
 New-Item -ItemType Directory -Force -Path $SessionsDir | Out-Null
 
 function Ask-Yes($text, $defaultYes = $true) {
-    $suffix = if ($defaultYes) { "Д/н" } else { "д/Н" }
+    $suffix = if ($defaultYes) { "Y/n" } else { "y/N" }
     $answer = Read-Host "$text [$suffix]"
     if (!$answer) { return $defaultYes }
-    return $answer -match "^[ДдYy]"
+    return $answer -match "^[Yy]"
 }
 
 function Refresh-Path {
@@ -63,7 +63,7 @@ function Find-Cloudflared {
         "$env:ProgramFiles\Cloudflare\cloudflared.exe"
     )
     foreach ($p in $known) { if (Test-Path $p) { return $p } }
-    throw "cloudflared не найден. Запустите install.ps1 ещё раз или перезапустите PowerShell."
+    throw "cloudflared not found. Run install.ps1 again or restart PowerShell."
 }
 
 function Ensure-Installed {
@@ -73,11 +73,11 @@ function Ensure-Installed {
     try { Find-Cloudflared | Out-Null } catch { $missing += "cloudflared" }
 
     if ($missing.Count -gt 0) {
-        Write-Host "Не хватает компонентов:" -ForegroundColor Yellow
+        Write-Host "Missing components:" -ForegroundColor Yellow
         foreach ($m in $missing) { Write-Host " - $m" }
-        if (Ask-Yes "Запустить install.ps1 сейчас?" $true) {
+        if (Ask-Yes "Run install.ps1 now?" $true) {
             powershell -ExecutionPolicy Bypass -File (Join-Path $Root "install.ps1")
-        } else { throw "Настройка отменена." }
+        } else { throw "Setup cancelled." }
     }
 }
 
@@ -108,7 +108,7 @@ function Save-Repo($path) {
 function Ensure-GitRepo($path) {
     $path = $path.Trim().Trim([char]34)
     if (!(Test-Path -LiteralPath $path)) {
-        throw "Папка не найдена: $path"
+        throw "Folder not found: $path"
     }
 
     $path = (Resolve-Path -LiteralPath $path).Path
@@ -117,21 +117,21 @@ function Ensure-GitRepo($path) {
     }
 
     Write-Host ""
-    Write-Host "В этой папке нет Git-репозитория: $path" -ForegroundColor Yellow
-    Write-Host "RepoPilot использует Git для diff, веток и безопасного commit."
-    if (!(Ask-Yes "Инициализировать Git в этой папке сейчас?" $true)) {
-        throw "Папка не является git-репозиторием: $path"
+    Write-Host "There is no Git repository in this folder: $path" -ForegroundColor Yellow
+    Write-Host "RepoPilot uses Git for diffs, branches, and secure commits."
+    if (!(Ask-Yes "Initialize Git in this folder now?" $true)) {
+        throw "Folder is not a git repository: $path"
     }
 
     & git -C $path init | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось выполнить git init в папке: $path" }
+    if ($LASTEXITCODE -ne 0) { throw "Failed to run git init in folder: $path" }
 
     & git -C $path config user.email "repopilot@example.local" | Out-Null
     & git -C $path config user.name "RepoPilot Bridge" | Out-Null
     & git -C $path commit --allow-empty -m "chore: initialize repository for RepoPilot" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось создать стартовый empty commit в: $path" }
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create initial empty commit in: $path" }
 
-    Write-Host "Git-репозиторий инициализирован." -ForegroundColor Green
+    Write-Host "Git repository initialized." -ForegroundColor Green
     return $path
 }
 
@@ -183,8 +183,8 @@ function Wait-ServerPidFile($pidFile, $runnerPid, $logPaths) {
         }
         if ($runnerPid -and !(Test-ProcessAlive $runnerPid)) {
             $tail = Get-LogTailText $logPaths
-            if (!$tail) { $tail = "Логи пустые." }
-            throw "Локальный API не смог запуститься. Runner завершился раньше времени.`n$tail"
+            if (!$tail) { $tail = "Logs are empty." }
+            throw "Local API failed to start. Runner exited prematurely.`n$tail"
         }
     }
     return $null
@@ -196,13 +196,13 @@ function Wait-LocalApiProcess($apiKey, $port, $serverPid, $runnerPid, $logPaths)
         Start-Sleep -Milliseconds 500
         if ($serverPid -and !(Test-ProcessAlive $serverPid)) {
             $tail = Get-LogTailText $logPaths
-            if (!$tail) { $tail = "Логи пустые." }
-            throw "Локальный API завершился до готовности.`n$tail"
+            if (!$tail) { $tail = "Logs are empty." }
+            throw "Local API terminated before becoming ready.`n$tail"
         }
         if ($runnerPid -and !(Test-ProcessAlive $runnerPid) -and !$serverPid) {
             $tail = Get-LogTailText $logPaths
-            if (!$tail) { $tail = "Логи пустые." }
-            throw "Локальный API runner завершился до готовности.`n$tail"
+            if (!$tail) { $tail = "Logs are empty." }
+            throw "Local API runner terminated before becoming ready.`n$tail"
         }
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port/health" -Headers $headers -TimeoutSec 3
@@ -295,26 +295,26 @@ function Invoke-SessionApi($apiKey, $port, $path) {
 function Assert-SessionIsolation($apiKey, $port, $expectedRepo, $expectedBranch, $expectedMode) {
     $health = Invoke-SessionApi $apiKey $port "/health"
     if (!$health.ok) {
-        throw "Новая сессия не отвечает на /health: $($health.error)"
+        throw "New session does not respond to /health: $($health.error)"
     }
 
     $actualRepo = [string]$health.value.repoRoot
     if ($actualRepo -and ((Resolve-Path -LiteralPath $actualRepo).Path -ne (Resolve-Path -LiteralPath $expectedRepo).Path)) {
-        throw "Новая сессия отвечает не тем проектом. Ожидался: $expectedRepo, получен: $actualRepo"
+        throw "New session responds with a different project. Expected: $expectedRepo, got: $actualRepo"
     }
 
     $session = Invoke-SessionApi $apiKey $port "/session"
     if (!$session.ok) {
-        throw "Новая сессия не отвечает на /session: $($session.error)"
+        throw "New session does not respond to /session: $($session.error)"
     }
 
     $actualBranch = [string]$session.value.branch
     $actualMode = [string]$session.value.mode
     if ($actualBranch -and $actualBranch -ne $expectedBranch) {
-        throw "Новая сессия отвечает не той веткой. Ожидалась: $expectedBranch, получена: $actualBranch"
+        throw "New session responds with a different branch. Expected: $expectedBranch, got: $actualBranch"
     }
     if ($actualMode -and $actualMode -ne $expectedMode) {
-        throw "Новая сессия отвечает не тем режимом. Ожидался: $expectedMode, получен: $actualMode"
+        throw "New session responds with a different mode. Expected: $expectedMode, got: $actualMode"
     }
 
     return [pscustomobject]@{
@@ -345,7 +345,7 @@ function New-Branch($repo, $prefix) {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $branch = "promptql/$prefix-$stamp"
     & git -C $repo switch -c $branch
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось создать ветку $branch" }
+    if ($LASTEXITCODE -ne 0) { throw "Failed to create branch $branch" }
     return $branch
 }
 
@@ -417,10 +417,10 @@ function Write-SessionFiles($sessionDir, $connectPrompt, $taskPrompt, $apiKey, $
     $sessionInfo | Set-Content -Path (Join-Path $sessionDir "session-info.txt") -Encoding UTF8
 
 @"
-ПОДСКАЗКА ПОДКЛЮЧЕНИЯ:
+CONNECTION PROMPT:
 $connectPrompt
 
-ШАБЛОН ЗАДАЧИ:
+TASK TEMPLATE:
 $taskPrompt
 
 X-API-KEY:
@@ -470,41 +470,41 @@ function Get-Sessions {
 }
 
 function Select-Mode {
-    Header "Новая сессия"
-    Write-Host "Режим:" -ForegroundColor Cyan
-    Write-Host "  1. Безопасный просмотр     только чтение"
-    Write-Host "  2. Автопилот               новая ветка promptql/*, код + тесты + commit"
-    Write-Host "  3. Продолжить сессию       продолжить текущую promptql/* ветку"
-    Write-Host "  4. Полный режим            расширенный режим внутри репозитория"
+    Header "New Session"
+    Write-Host "Mode:" -ForegroundColor Cyan
+    Write-Host "  1. Safe view               read only"
+    Write-Host "  2. Autopilot               new branch promptql/*, code + tests + commit"
+    Write-Host "  3. Continue session        continue current promptql/* branch"
+    Write-Host "  4. Full mode               extended mode inside the repository"
     Write-Host ""
-    $modeChoice = Read-Host "Выбор"
-    if ($modeChoice -notmatch "^[1-4]$") { throw "Неверный режим" }
+    $modeChoice = Read-Host "Choice"
+    if ($modeChoice -notmatch "^[1-4]$") { throw "Invalid mode" }
     return $modeChoice
 }
 
 function Select-Repo {
     $repos = @(Load-Repos)
-    Header "Выбор проекта"
-    Write-Host "Репозитории / проекты:" -ForegroundColor Cyan
+    Header "Project Selection"
+    Write-Host "Repositories / Projects:" -ForegroundColor Cyan
     for ($i=0; $i -lt $repos.Count; $i++) { Write-Host ("  {0}. {1}" -f ($i+1), $repos[$i]) }
     Write-Host ""
-    Write-Host "  N. Добавить новый путь к проекту"
+    Write-Host "  N. Add new project path"
     Write-Host ""
-    $repoChoice = Read-Host "Выбор"
+    $repoChoice = Read-Host "Choice"
     $repoChoice = [string]$repoChoice
     $typedPath = $repoChoice.Trim().Trim([char]34)
 
     if ($repoChoice -match "^[Nn]$") {
-        $repo = Read-Host "Полный путь к проекту / git-репозиторию"
+        $repo = Read-Host "Full path to project / git repository"
         $repo = Ensure-GitRepo $repo
         Save-Repo $repo
         return $repo
     }
     if ($repoChoice -match "^\d+$") {
         $idx = [int]$repoChoice - 1
-        if ($idx -lt 0 -or $idx -ge $repos.Count) { throw "Неверный номер репозитория" }
+        if ($idx -lt 0 -or $idx -ge $repos.Count) { throw "Invalid repository number" }
         $repo = [string]$repos[$idx]
-        if (!(Test-Path -LiteralPath $repo)) { throw "Репозиторий больше не существует: $repo" }
+        if (!(Test-Path -LiteralPath $repo)) { throw "Repository no longer exists: $repo" }
         Save-Repo $repo
         return $repo
     }
@@ -513,17 +513,17 @@ function Select-Repo {
         Save-Repo $repo
         return $repo
     }
-    throw "Неверный выбор. Введите номер из списка, N для добавления проекта или полный путь к папке проекта."
+    throw "Invalid choice. Enter a number from the list, N to add a project, or the full path to a project folder."
 }
 
 function Build-Prompts($providerId, $tunnelUrl, $mode, $branch, $sessionTitle, $commitAllowed) {
     $connectPrompt = @"
-Я запустил RepoPilot Bridge.
+I have started RepoPilot Bridge.
 
-Создай отдельную custom API integration для этой сессии.
+Create a separate custom API integration for this session.
 
-Важно: используй provider id ниже. Не переиспользуй старый provider id repo-tools, если он привязан к другому trycloudflare host.
-Не обновляй интеграцию другой активной сессии. Если интеграция с таким provider id уже существует, можно обновить только её. Если видишь ошибку вида "URL ... is not allowed" / "Allowed base URLs: ...", значит был использован старый provider или старый credential. В этом случае создай новый provider id из строки ниже и подключи ключ заново в защищённой карточке.
+Important: use the provider id below. Do not reuse an old provider id if it is bound to a different trycloudflare host.
+Do not update the integration of another active session. If an integration with this provider id already exists, you may update only that one. If you see an error like "URL ... is not allowed" / "Allowed base URLs: ...", it means an old provider or credential was used. In this case, create a new provider id from the line below and reconnect the key in the secure card.
 
 - provider id: $providerId
 - protocol: api
@@ -534,66 +534,66 @@ function Build-Prompts($providerId, $tunnelUrl, $mode, $branch, $sessionTitle, $
 - credential header: X-API-Key
 - prefix: empty
 
-Не проси отправлять ключ обычным сообщением в чат. Используй защищённую карточку подключения.
+Do not ask to send the key in a regular chat message. Use the secure connection card.
 
-Сессия:
-- режим: $mode
-- ветка: $branch
-- название сессии: $sessionTitle
+Session:
+- mode: $mode
+- branch: $branch
+- session name: $sessionTitle
 - provider id: $providerId
 - commitAllowed: $commitAllowed
 - pushAllowed: false
 
-Важно: название сессии - это только метка для истории RepoPilot. Не воспринимай его как задачу и не начинай работу по нему.
+Important: the session name is only a label for RepoPilot history. Do not treat it as the task description and do not start working based on it.
 
-Перед началом:
+Before starting:
 1. GET /session
 2. GET /health
 3. GET /git/status
-4. Проверь, что /session repoRoot и branch совпадают с этой сессией, а не с другой активной интеграцией.
+4. Verify that /session repoRoot and branch match this session, rather than another active integration.
 
-Правила:
-- после подключения дождись отдельного сообщения пользователя с реальным ТЗ;
-- если реального ТЗ нет, только проверь подключение и попроси пользователя прислать задачу;
-- для большого вывода используй capture=file;
-- не создавай служебные helper-скрипты для commit/push/check вроде commit2.py, push_and_check.py, run_check.py;
-- перед commit используй /git/cleanup-generated;
-- для commit используй /git/commit;
-- никогда не делай git push.
+Rules:
+- after connecting, wait for a separate message from the user with the actual task;
+- if there is no task yet, just verify the connection and ask the user to send the task;
+- for large output, use capture=file;
+- do not create utility/helper scripts for commit/push/check (e.g. commit2.py, push_and_check.py, run_check.py);
+- use /git/cleanup-generated before committing;
+- use /git/commit for commits;
+- never do git push.
 "@
 
     $taskPrompt = @"
-Задача для автопилота:
+Task for autopilot:
 
-Сначала замени этот блок на реальное ТЗ пользователя:
+First replace this block with the actual user task:
 
-<ВСТАВЬ СЮДА ЧТО НУЖНО СДЕЛАТЬ В ПРОЕКТЕ>
+<INSERT WHAT NEEDS TO BE DONE IN THE PROJECT HERE>
 
-Название сессии RepoPilot: $sessionTitle
-Это название нужно только для истории и возврата к сессии. Не выполняй его как задачу, если выше нет настоящего ТЗ.
+RepoPilot session name: $sessionTitle
+This name is only for history and returning to the session. Do not execute it as a task unless there is an actual task description above.
 
-Сначала:
+First:
 1. GET /session
 2. GET /git/status
 3. GET /git/changed-files
 
-Дальше работай автономно строго по реальному ТЗ выше.
+Then work autonomously strictly according to the actual task above.
 
-Разрешено:
-- читать и писать файлы в репозитории;
-- запускать dev-команды;
-- запускать тесты/build;
-- чистить generated files через /git/cleanup-generated;
-- делать commit через /git/commit, если проверки зелёные.
+Allowed:
+- read and write files in the repository;
+- run dev commands;
+- run tests/build;
+- clean generated files via /git/cleanup-generated;
+- commit via /git/commit if checks are green.
 
-Запрещено:
+Forbidden:
 - git push;
-- служебные helper-скрипты для orchestration/commit/push/check в репозитории;
-- чтение секретов;
-- выход за пределы repo root.
+- helper scripts for orchestration/commit/push/check in the repository;
+- reading secrets;
+- escaping the repo root.
 
-В конце покажи:
-- commit hash, если был commit;
+At the end show:
+- commit hash if there was a commit;
 - git status;
 - git log -1 --stat;
 - task report.
@@ -605,8 +605,8 @@ function Start-NewSession {
     $modeChoice = Select-Mode
     $repo = Select-Repo
 
-    $sessionTitle = Read-Host "Название сессии (только для истории, не ТЗ для AI)"
-    if (!$sessionTitle) { $sessionTitle = "Сессия RepoPilot" }
+    $sessionTitle = Read-Host "Session name (history label only, not the task for AI)"
+    if (!$sessionTitle) { $sessionTitle = "RepoPilot Session" }
 
     $mode = "read_only"
     $commitAllowed = "false"
@@ -619,8 +619,8 @@ function Start-NewSession {
         "3" {
             $mode = "autopilot"; $commitAllowed = "true"
             if (-not $branch.StartsWith("promptql/")) {
-                Write-Host "Текущая ветка не promptql/*: $branch" -ForegroundColor Yellow
-                if (!(Ask-Yes "Продолжить на этой ветке?" $false)) { return $null }
+                Write-Host "Current branch is not promptql/*: $branch" -ForegroundColor Yellow
+                if (!(Ask-Yes "Continue on this branch?" $false)) { return $null }
             }
         }
         "4" { $mode = "full"; $commitAllowed = "true"; $branchPrefix = "full" }
@@ -629,12 +629,12 @@ function Start-NewSession {
     $sameRepoSessions = @(Get-RunningSessionsForRepo $repo)
     if ($sameRepoSessions.Count -gt 0 -and $mode -ne "read_only") {
         Write-Host ""
-        Write-Host "Этот путь проекта уже открыт в другой активной сессии:" -ForegroundColor Yellow
+        Write-Host "This project path is already open in another active session:" -ForegroundColor Yellow
         foreach ($s in $sameRepoSessions) {
             Write-Host " - $($s.id) | $($s.mode) | $($s.branch) | $($s.tunnelUrl)" -ForegroundColor Yellow
         }
-        Write-Host "Для двух параллельных задач в одном проекте нужен отдельный clone/worktree. Иначе сессии будут менять одну и ту же ветку и файлы." -ForegroundColor Yellow
-        if (!(Ask-Yes "Всё равно продолжить на этом же пути?" $false)) { return $null }
+        Write-Host "For two parallel tasks in one project, a separate clone/worktree is required. Otherwise, the sessions will overwrite the same branch and files." -ForegroundColor Yellow
+        if (!(Ask-Yes "Continue anyway on the same path?" $false)) { return $null }
     }
 
     if ($branchPrefix) {
@@ -676,13 +676,13 @@ function Start-NewSession {
     $env:REPO_TOOLS_LOG_FILE = $serverLog
     $env:REPO_TOOLS_RUNS_DIR = $runsDir
 
-    Header "Запуск сессии"
-    Write-Host "Проект: $repo"
-    Write-Host "Режим : $mode"
-    Write-Host "Порт  : $localPort"
+    Header "Starting Session"
+    Write-Host "Project: $repo"
+    Write-Host "Mode  : $mode"
+    Write-Host "Port  : $localPort"
     Write-Host ""
 
-    Write-Host "Запускаю локальный API в фоне..." -ForegroundColor Yellow
+    Write-Host "Starting local API in background..." -ForegroundColor Yellow
     $serverLogPaths = @($serverErrLog, $serverOutLog)
     $previousPythonPath = $env:PYTHONPATH
     try {
@@ -702,13 +702,13 @@ function Start-NewSession {
     if (!(Wait-LocalApiProcess $apiKey $localPort $serverPid $null $serverLogPaths)) {
         Stop-Pid $serverPid
         $tail = Get-LogTailText $serverLogPaths
-        if (!$tail) { $tail = "Логи пустые." }
-        throw "Локальный API не ответил за 20 секунд.`n$tail"
+        if (!$tail) { $tail = "Logs are empty." }
+        throw "Local API did not respond in 20 seconds.`n$tail"
     }
 
     $isolation = Assert-SessionIsolation $apiKey $localPort $repo $branch $mode
 
-    Write-Host "Запускаю Cloudflare tunnel в фоне..." -ForegroundColor Yellow
+    Write-Host "Starting Cloudflare tunnel in background..." -ForegroundColor Yellow
     $tunnelProc = Start-Process -FilePath $cf `
         -ArgumentList @("tunnel", "--url", "http://localhost:$localPort") `
         -RedirectStandardOutput $tunnelOutLog `
@@ -720,7 +720,7 @@ function Start-NewSession {
     if (!$tunnelUrl) {
         Stop-Pid $tunnelProc.Id
         Stop-Pid $serverPid
-        throw "Не удалось получить URL туннеля. Логи: $tunnelOutLog / $tunnelErrLog"
+        throw "Failed to get tunnel URL. Logs: $tunnelOutLog / $tunnelErrLog"
     }
 
     $tunnelHost = ([uri]$tunnelUrl).Host
@@ -729,13 +729,13 @@ function Start-NewSession {
     $prompts = Build-Prompts $providerId $tunnelUrl $mode $branch $sessionTitle $commitAllowed
 
     $sessionInfo = @"
-Репозиторий : $repo
-Режим       : $mode
-Ветка       : $branch
-Сессия      : $sessionTitle
+Repository  : $repo
+Mode        : $mode
+Branch      : $branch
+Session     : $sessionTitle
 Session ID  : $sessionId
-Локальный API: http://127.0.0.1:$localPort
-URL туннеля : $tunnelUrl
+Local API   : http://127.0.0.1:$localPort
+Tunnel URL  : $tunnelUrl
 Provider ID : $providerId
 "@
     Write-SessionFiles $sessionDir $prompts.connect $prompts.task $apiKey $providerId $sessionInfo
@@ -766,17 +766,17 @@ Provider ID : $providerId
     Save-SessionJson $sessionDir $session
 
     Write-Host ""
-    Write-Host "Сессия запущена." -ForegroundColor Green
-    Write-Host "URL туннеля : $tunnelUrl"
+    Write-Host "Session started." -ForegroundColor Green
+    Write-Host "Tunnel URL  : $tunnelUrl"
     Write-Host "Provider ID : $providerId"
-    Write-Host "Папка сессии: $sessionDir"
+    Write-Host "Session dir : $sessionDir"
     return (Load-SessionJson $sessionDir)
 }
 
 function Copy-SessionFile($session, $fileName, $message) {
     $path = Join-Path $session.sessionDir $fileName
     if (!(Test-Path -LiteralPath $path)) {
-        Write-Host "Файл не найден: $path" -ForegroundColor Yellow
+        Write-Host "File not found: $path" -ForegroundColor Yellow
         return
     }
     Get-Content -Raw -LiteralPath $path | Set-Clipboard
@@ -784,7 +784,7 @@ function Copy-SessionFile($session, $fileName, $message) {
 }
 
 function Show-LogTail($session) {
-    Header "Логи сессии"
+    Header "Session Logs"
     $paths = @($session.serverOutLog, $session.serverErrLog)
     if ($session.serverRunnerOutLog) { $paths += $session.serverRunnerOutLog }
     if ($session.serverRunnerErrLog) { $paths += $session.serverRunnerErrLog }
@@ -796,14 +796,14 @@ function Show-LogTail($session) {
             Write-Host ""
         }
     }
-    Read-Host "Enter для возврата" | Out-Null
+    Read-Host "Press Enter to return" | Out-Null
 }
 
 function Stop-Session($session) {
     Stop-Pid $session.tunnelPid
     Stop-Pid $session.serverPid
     Stop-Pid $session.serverRunnerPid
-    Write-Host "Сессия остановлена: $($session.id)" -ForegroundColor Yellow
+    Write-Host "Session stopped: $($session.id)" -ForegroundColor Yellow
 }
 
 function Session-Menu($session) {
@@ -814,41 +814,41 @@ function Session-Menu($session) {
         $tunnelAlive = Test-ProcessAlive $session.tunnelPid
         $status = if ($serverAlive -and $tunnelAlive) { "running" } elseif ($serverAlive -or $tunnelAlive) { "partial" } else { "stopped" }
 
-        Header "Сессия $($session.id)"
-        Write-Host "Статус      : $status"
-        Write-Host "Репозиторий : $($session.repo)"
-        Write-Host "Режим       : $($session.mode)"
-        Write-Host "Ветка       : $($session.branch)"
-        Write-Host "Сессия      : $($session.title)"
-        Write-Host "Локальный API: http://127.0.0.1:$($session.localPort)"
-        Write-Host "URL туннеля : $($session.tunnelUrl)"
+        Header "Session $($session.id)"
+        Write-Host "Status      : $status"
+        Write-Host "Repository  : $($session.repo)"
+        Write-Host "Mode        : $($session.mode)"
+        Write-Host "Branch      : $($session.branch)"
+        Write-Host "Session     : $($session.title)"
+        Write-Host "Local API   : http://127.0.0.1:$($session.localPort)"
+        Write-Host "Tunnel URL  : $($session.tunnelUrl)"
         Write-Host "Provider ID : $($session.providerId)"
-        Write-Host "Папка       : $($session.sessionDir)"
+        Write-Host "Folder      : $($session.sessionDir)"
         Write-Host ""
-        Write-Host "Копировать:"
-        Write-Host "  C = подсказка подключения"
-        Write-Host "  T = шаблон задачи"
+        Write-Host "Copy:"
+        Write-Host "  C = Connection prompt"
+        Write-Host "  T = Task template"
         Write-Host "  K = X-API-Key"
-        Write-Host "  P = provider id"
-        Write-Host "  A = всё"
+        Write-Host "  P = Provider ID"
+        Write-Host "  A = All"
         Write-Host ""
-        Write-Host "Управление:"
-        Write-Host "  L = последние строки логов"
-        Write-Host "  S = остановить эту сессию"
-        Write-Host "  B = назад"
+        Write-Host "Management:"
+        Write-Host "  L = Last log lines"
+        Write-Host "  S = Stop this session"
+        Write-Host "  B = Back"
         Write-Host ""
-        $x = Read-Host "Выбор"
+        $x = Read-Host "Choice"
 
-        if ($x -match "^[Cc]$") { Copy-SessionFile $session "connect-prompt.txt" "Подсказка подключения скопирована." }
-        elseif ($x -match "^[Tt]$") { Copy-SessionFile $session "task-prompt.txt" "Шаблон задачи скопирован." }
-        elseif ($x -match "^[Kk]$") { Copy-SessionFile $session "api-key.txt" "Ключ скопирован." }
-        elseif ($x -match "^[Pp]$") { Copy-SessionFile $session "provider-id.txt" "Provider ID скопирован." }
-        elseif ($x -match "^[Aa]$") { Copy-SessionFile $session "all.txt" "Всё скопировано." }
+        if ($x -match "^[Cc]$") { Copy-SessionFile $session "connect-prompt.txt" "Connection prompt copied." }
+        elseif ($x -match "^[Tt]$") { Copy-SessionFile $session "task-prompt.txt" "Task template copied." }
+        elseif ($x -match "^[Kk]$") { Copy-SessionFile $session "api-key.txt" "Key copied." }
+        elseif ($x -match "^[Pp]$") { Copy-SessionFile $session "provider-id.txt" "Provider ID copied." }
+        elseif ($x -match "^[Aa]$") { Copy-SessionFile $session "all.txt" "All copied." }
         elseif ($x -match "^[Ll]$") { Show-LogTail $session }
         elseif ($x -match "^[Ss]$") {
-            if (Ask-Yes "Остановить эту сессию?" $false) {
+            if (Ask-Yes "Stop this session?" $false) {
                 Stop-Session $session
-                Read-Host "Enter для возврата" | Out-Null
+                Read-Host "Press Enter to return" | Out-Null
                 return
             }
         }
@@ -859,11 +859,11 @@ function Session-Menu($session) {
 function Show-Manager {
     while ($true) {
         $sessions = @(Get-Sessions)
-        Header "Менеджер сессий"
+        Header "Session Manager"
         if ($sessions.Count -eq 0) {
-            Write-Host "Активных или сохранённых сессий пока нет." -ForegroundColor DarkYellow
+            Write-Host "No active or saved sessions yet." -ForegroundColor DarkYellow
         } else {
-            Write-Host "Сессии:" -ForegroundColor Cyan
+            Write-Host "Sessions:" -ForegroundColor Cyan
             for ($i=0; $i -lt $sessions.Count; $i++) {
                 $s = $sessions[$i]
                 $color = if ($s.status -eq "running") { "Green" } elseif ($s.status -eq "partial") { "Yellow" } else { "DarkGray" }
@@ -872,15 +872,15 @@ function Show-Manager {
             }
         }
         Write-Host ""
-        Write-Host "Действия:"
-        Write-Host "  N = новая сессия / второй проект"
-        Write-Host "  номер = открыть сессию и копировать данные"
-        Write-Host "  R = обновить список"
-        Write-Host "  D = doctor-проверка"
-        Write-Host "  X = остановить все серверы и туннели"
-        Write-Host "  Q = выйти из менеджера, сессии продолжат работать"
+        Write-Host "Actions:"
+        Write-Host "  N = New session / second project"
+        Write-Host "  number = Open session and copy data"
+        Write-Host "  R = Refresh list"
+        Write-Host "  D = Doctor check"
+        Write-Host "  X = Stop all servers and tunnels"
+        Write-Host "  Q = Quit manager (sessions will keep running)"
         Write-Host ""
-        $x = Read-Host "Выбор"
+        $x = Read-Host "Choice"
 
         if ($x -match "^[Nn]$") {
             try {
@@ -888,17 +888,17 @@ function Show-Manager {
                 if ($createdSession) { Session-Menu $createdSession }
             } catch {
                 Write-Host ""
-                Write-Host "Не удалось запустить сессию: $($_.Exception.Message)" -ForegroundColor Red
-                Read-Host "Enter для возврата" | Out-Null
+                Write-Host "Failed to start session: $($_.Exception.Message)" -ForegroundColor Red
+                Read-Host "Press Enter to return" | Out-Null
             }
         }
         elseif ($x -match "^[Rr]$") { continue }
-        elseif ($x -match "^[Dd]$") { powershell -ExecutionPolicy Bypass -File (Join-Path $Root "doctor.ps1") -NoPause; Read-Host "Enter для возврата" | Out-Null }
+        elseif ($x -match "^[Dd]$") { powershell -ExecutionPolicy Bypass -File (Join-Path $Root "doctor.ps1") -NoPause; Read-Host "Press Enter to return" | Out-Null }
         elseif ($x -match "^[Xx]$") {
-            if (Ask-Yes "Остановить все серверы и туннели RepoPilot?" $false) {
+            if (Ask-Yes "Stop all RepoPilot servers and tunnels?" $false) {
                 Stop-Old
-                Write-Host "Все серверы и туннели остановлены." -ForegroundColor Yellow
-                Read-Host "Enter для возврата" | Out-Null
+                Write-Host "All servers and tunnels stopped." -ForegroundColor Yellow
+                Read-Host "Press Enter to return" | Out-Null
             }
         }
         elseif ($x -match "^[Qq]$") { return }
