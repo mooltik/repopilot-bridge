@@ -6,7 +6,7 @@ try {
     $OutputEncoding = [System.Text.Encoding]::UTF8
 } catch {}
 
-$BootstrapUrl = "https://raw.githubusercontent.com/Yahor777/repopilot-bridge/v3.8.6/bootstrap.ps1"
+$BootstrapUrl = "https://raw.githubusercontent.com/mooltik/repopilot-bridge/main/bootstrap.ps1"
 $script = Invoke-WebRequest -UseBasicParsing -Uri $BootstrapUrl
 $content = ([string]$script.Content).TrimStart([char]0xFEFF)
 & ([scriptblock]::Create($content)) -Clean

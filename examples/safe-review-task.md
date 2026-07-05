@@ -1,9 +1,9 @@
-# Пример задачи для безопасного просмотра
+# Example Task for Safe Review Mode
 
 ```text
-Прочитай структуру проекта и найди самые важные риски, потенциальные баги или недостающие тесты.
+Read the project structure and identify the most critical risks, potential bugs, or missing tests.
 
-Не записывай файлы.
-Не запускай команды.
-Используй только read-only endpoints.
+Do not write to files.
+Do not run commands.
+Use only read-only endpoints.
 ```

@@ -1,6 +1,6 @@
 param(
-    [string]$Repository = "Yahor777/repopilot-bridge",
-    [string]$Branch = "v3.8.6",
+    [string]$Repository = "mooltik/repopilot-bridge",
+    [string]$Branch = "main",
     [switch]$Clean
 )
 

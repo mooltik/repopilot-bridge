@@ -1,133 +1,75 @@
 # Changelog
 
-## 3.8.6
-
-- Убран runtime `run-server.ps1` из запуска локального API: кириллический путь проекта больше не сериализуется в промежуточный PowerShell-файл и не может превратиться в `D:\Ð¿Ñ...`.
-- Локальный API стартует напрямую через `Start-Process python` с найденным `ServerDir`, `PYTHONPATH` и `uvicorn --app-dir`.
-- `REPO_ROOT` и текстовые поля сессии дополнительно передаются в сервер через UTF-8 base64 env-переменные, чтобы Windows PowerShell не портил Unicode при передаче окружения.
-- Проверка `/health` и `/session` в лаунчере теперь декодирует JSON из raw stream строго как UTF-8, поэтому `repoRoot` больше не превращается в mojibake при самопроверке сессии.
-- PID сессии теперь снова указывает прямо на настоящий процесс `uvicorn`, без runner-прослойки.
-
-## 3.8.5
-
-- Лаунчер теперь сам находит реальную папку с `repo_tools.py`: поддерживаются layout `app\server`, `app\server\server` и запуск прямо из корня проекта.
-- Runtime runner дополнительно выставляет `PYTHONPATH` на найденную папку сервера, чтобы импорт `repo_tools` не зависел от поведения `Start-Process -WorkingDirectory`.
-- Установщик после копирования файлов проверяет, что серверный модуль действительно найден, и показывает путь `Server module`.
-- Это устраняет ошибку `Could not import module "repo_tools"` в установках, где архив/копирование дали лишний уровень вложенности `server\server`.
-
-## 3.8.4
-
-- Исправлена кодировка runtime runner-файла `run-server.ps1`: он теперь записывается как UTF-8 with BOM, поэтому Windows PowerShell не ломает кириллические пути вроде `D:\проекты\...`.
-- Это устраняет ошибку вида `Cannot find path 'D:\Ð¿Ñ...'` при запуске проекта из папки с русскими символами.
-
-## 3.8.3
-
-- Исправлен запуск скрытого локального API: сервер теперь стартует через per-session runner с явной рабочей папкой `server`, поэтому `uvicorn` стабильно импортирует `repo_tools`.
-- Если локальный API падает до готовности, менеджер больше не выглядит зависшим: он сразу показывает хвост `uvicorn`/runner-логов с реальной причиной ошибки.
-- Сессия сохраняет PID настоящего `uvicorn` и PID runner-процесса, поэтому остановка выбранной сессии корректно прибирает оба фоновых процесса.
-
-## 3.8.2
-
-- Новая сессия теперь проходит самопроверку изоляции через собственные `/health` и `/session`: RepoPilot сверяет `repoRoot`, ветку и режим до выдачи данных подключения.
-- Prompt подключения стал строже для CLI: нужно создавать отдельную integration под текущий provider id и не обновлять интеграцию другой активной сессии.
-- При попытке запустить вторую writable-сессию на тот же самый путь проекта RepoPilot предупреждает, что для параллельной работы в одном репозитории нужен отдельный clone/worktree, и не переключает ветку до подтверждения.
-
-## 3.8.1
-
-- Исправлено падение менеджера сессий `Cannot overwrite variable pid`, вызванное конфликтом с read-only переменной PowerShell `$PID`.
-- После создания новой сессии менеджер сразу открывает её карточку, чтобы можно было сразу скопировать prompt подключения, `X-API-Key`, provider id или весь пакет через `C/T/K/P/A`.
-
-## 3.8.0
-
-- Лаунчер стал единым менеджером сессий: повторный запуск `repopilot` показывает список сессий, позволяет создать второй проект, открыть нужную сессию, копировать prompt/key/provider id, смотреть логи и останавливать выбранную сессию.
-- Сервер RepoPilot и Cloudflare tunnel теперь запускаются скрыто в фоне. На экране остаётся один терминал-менеджер, а сессии продолжают работать после выхода из менеджера.
-- Для каждой сессии сохраняется `session.json`, prompt-файлы, ключ, provider id и логи в `%LOCALAPPDATA%\RepoPilotBridge\sessions\<session-id>`.
-
-## 3.7.2
-
-- Убраны пугающие длинные команды `copy-*.ps1` из окна туннеля и прекращена генерация этих helper-скриптов. Для копирования теперь показываются только понятные клавиши меню: `C`, `T`, `K`, `P`, `A`, `L`, `Q`.
-
-## 3.7.1
-
-- Исправлен лишний пустой терминал `cloudflared.exe` при запуске туннеля в многосессионном режиме: процесс туннеля теперь стартует скрыто, а управление и копирование остаются в окне туннеля RepoPilot.
-
-## 3.7.0
-
-- Лаунчер больше не останавливает предыдущие RepoPilot-сессии перед новым запуском: каждая сессия получает свой localhost-порт, папку runtime, логи, runs и Cloudflare tunnel.
-- Окно туннеля стало управляющим окном с копированием prompt подключения, шаблона задачи, `X-API-Key`, provider id и полного пакета данных текущей сессии.
-- Добавлены per-session helper-скрипты `copy-connect.ps1`, `copy-task.ps1`, `copy-key.ps1`, `copy-provider.ps1` и `copy-all.ps1` в `%LOCALAPPDATA%\RepoPilotBridge\sessions\<session-id>`.
-- Режим остановки теперь явно останавливает все серверы, туннели и управляющие окна RepoPilot.
-
 ## 3.6.9
 
-- Закрыт обход autopilot-белого списка через chaining-метасимволы cmd (`&&`, `||`, `|`, `;`, `^`, `<`, `>`, `%`): команды вида `npm run build && del ...` больше не проходят.
-- `/git/commit` теперь возвращает `unstagedByCommit` — список файлов, которые были застейджены вручную и сняты перед коммитом (раньше `git reset --` происходил молча).
-- Фильтр чувствительных фрагментов в командах (`password`, `.env`, `id_rsa` и т.п.) матчит по границам токена — меньше ложных срабатываний (`check_password_policy.py`, `build-environment` больше не блокируются).
-- Pre-commit проверка конфигурируется через env `REPO_TOOLS_PRECHECK_CMD` (по умолчанию прежнее `npm run compile && npm test`).
-- Сканер секретов больше не срабатывает на собственные маркеры в `repo_tools.py` (маркеры собираются конкатенацией строк).
-- Глобальный exception handler: любая необработанная ошибка возвращает структурированный JSON (`ok`, `detail`, `hint`), пишется в audit и не влияет на дальнейшую работу сервера.
-- `/run` возвращает структурированный результат вместо HTTP 500, если команда не найдена (`exitCode: 127`) или не запускается (`exitCode: 126`).
-- `POST /file` и `DELETE /file` возвращают понятный HTTP 409, если файл занят другим процессом.
-- `/files/batch-write` валидирует все пути до записи и возвращает пофайловые ошибки, не оставляя частичную запись при отказе валидации.
+- Blocked autopilot whitelist bypass via cmd chaining metacharacters (`&&`, `||`, `|`, `;`, `^`, `<`, `>`, `%`): commands like `npm run build && del ...` are no longer permitted.
+- `/git/commit` now returns `unstagedByCommit` — a list of files that were staged manually and reset before committing (previously `git reset --` happened silently).
+- Command sensitive fragment filters (`password`, `.env`, `id_rsa`, etc.) now match by token boundaries to prevent false positives (e.g. `check_password_policy.py`, `build-environment` are no longer blocked).
+- Pre-commit checks are now configurable via the `REPO_TOOLS_PRECHECK_CMD` environment variable (default remains `npm run compile && npm test`).
+- Secret scanner no longer triggers on its own markers in `repo_tools.py` (markers are assembled via string concatenation).
+- Global exception handler: any unhandled server error returns a structured JSON (`ok`, `detail`, `hint`), is written to audit logs, and does not crash the server.
+- `/run` returns a structured error object instead of HTTP 500 if a command is not found (`exitCode: 127`) or is non-executable (`exitCode: 126`).
+- `POST /file` and `DELETE /file` return a clear HTTP 409 error if a file is locked or busy.
+- `/files/batch-write` validates all file paths prior to writing and returns file-specific errors without leaving partial writes on validation failure.
 
 ## 3.6.8
 
-- API запрещает создавать и запускать служебные helper-скрипты для agent orchestration, commit/check/push, например `commit2.py` и `push_and_check.py`.
-- Такие helper-файлы также считаются generated и не могут попасть в `/git/commit`.
-- Prompt подключения и шаблон задачи явно запрещают helper-скрипты и направляют агента к `/run`, `/git/cleanup-generated` и `/git/commit`.
+- The API now forbids creating and running helper scripts intended for agent orchestration, commit/check/push, such as `commit2.py` and `push_and_check.py`.
+- Helper files are classified as generated and cannot be committed via `/git/commit`.
+- The connection prompt and task template explicitly block helper scripts, guiding the agent to use `/run`, `/git/cleanup-generated`, and `/git/commit` instead.
 
 ## 3.6.7
 
-- Установщик больше не падает, когда уже найденный `cloudflared.exe` лежит в `%LOCALAPPDATA%\RepoPilotBridge\bin` и совпадает с целевым файлом.
-- Повторный запуск bootstrap/install теперь корректно переиспользует установленный `cloudflared.exe`.
-- PowerShell-скрипты выставляют UTF-8 console codepage, чтобы русский текст не превращался в нечитаемые символы.
+- The installer no longer fails when `cloudflared.exe` is already present in `%LOCALAPPDATA%\RepoPilotBridge\bin` and matches the target file.
+- Re-running the bootstrap/install script now successfully reuse the installed `cloudflared.exe`.
+- PowerShell scripts configure the console codepage to UTF-8 to prevent character encoding issues.
 
 ## 3.6.6
 
-- Лаунчер теперь спрашивает `Название сессии`, а не `Название задачи`: это только метка для истории и возврата к запуску.
-- API `/health` и `/session` явно отдают `sessionTitle` и `taskNote`, чтобы AI не принимал название сессии за реальное ТЗ.
-- Prompt подключения просит дождаться отдельного сообщения с задачей и не начинать работу по названию сессии.
-- Prompt задачи стал шаблоном: пользователь вставляет настоящее ТЗ в отдельный блок перед отправкой AI.
+- The launcher now prompts for a `Session Title` rather than a `Task Name`: this is purely a label for history and resuming runs.
+- The `/health` and `/session` API endpoints explicitly expose `sessionTitle` and `taskNote` so the AI does not mistake the session title for the actual task instructions.
+- The connection prompt instructs the agent to wait for a separate message containing the task details instead of starting based only on the session title.
+- The task prompt is now a template, allowing the user to paste actual task instructions in a separate block before sending to the AI.
 
 ## 3.6.5
 
-- Лаунчер явно показывает tunnel-specific `provider id` рядом с URL туннеля.
-- В меню копирования добавлен пункт `P` для копирования provider id.
-- Prompt подключения объясняет, что ошибка `Allowed base URLs` означает старый provider/credential и требует новый provider id из текущего запуска.
+- The launcher explicitly prints the tunnel-specific `provider id` adjacent to the tunnel URL.
+- Added option `P` to the launcher menu to copy the provider ID.
+- The connection prompt explains that an `Allowed base URLs` error indicates a stale provider/credential and requires the new provider ID from the current launch session.
 
 ## 3.6.4
 
-- Prompt подключения теперь генерирует уникальный `provider id` на основе текущего trycloudflare host.
-- Это обходит stale credential binding в PromptQL, когда старый ключ привязан к прошлому tunnel URL и прокси отклоняет новый host.
+- The connection prompt now generates a unique `provider id` based on the active trycloudflare host.
+- This bypasses stale credential binding in PromptQL where the old key remains bound to the previous tunnel URL and the proxy rejects the new host.
 
 ## 3.6.3
 
-- Лаунчер принимает прямой путь к обычной папке проекта.
-- Если в выбранной папке нет `.git`, RepoPilot предлагает выполнить `git init` и создаёт empty commit, чтобы diff, ветки и `/git/commit` работали без ручной подготовки.
+- The launcher accepts direct paths to normal folders.
+- If the selected directory does not have a `.git` repository, RepoPilot offers to initialize it with `git init` and creates an empty commit so diffs, branches, and `/git/commit` function properly without manual preparation.
 
 ## 3.6.2
 
-- Команды установки в документации переведены на release tag, чтобы не зависеть от кэша `raw.githubusercontent.com/main`.
-- `bootstrap-clean.ps1` теперь подтягивает `bootstrap.ps1` из release tag и устойчиво очищает BOM перед запуском вложенного скрипта.
+- Installation commands in the documentation are switched to release tags to avoid caching issues with `raw.githubusercontent.com/main`.
+- `bootstrap-clean.ps1` pulls `bootstrap.ps1` from the release tag and strips the UTF-8 BOM before execution.
 
 ## 3.6.1
 
-- `bootstrap.ps1` и `bootstrap-clean.ps1` сохранены без UTF-8 BOM для запуска через `irm ... | iex`.
-- `bootstrap-clean.ps1` очищает BOM у вложенного `bootstrap.ps1` перед созданием scriptblock.
+- `bootstrap.ps1` and `bootstrap-clean.ps1` are saved without a UTF-8 BOM to allow running via `irm ... | iex`.
+- `bootstrap-clean.ps1` strips the BOM of the downloaded `bootstrap.ps1` before creating the scriptblock.
 
 ## 3.6.0
 
-- Русифицирован пользовательский путь: установщик, лаунчер, doctor, документация и примеры.
-- Установщик переписан без дублирующихся блоков и создаёт глобальную команду `repopilot`.
-- Лаунчер ждёт живой локальный API перед запуском Cloudflare Tunnel.
-- Установщик поддерживает `-Start`: установка и запуск одной командой.
-- Добавлены `bootstrap.ps1` и `bootstrap-clean.ps1` для установки/чистой переустановки напрямую с GitHub одной командой.
-- Добавлен корневой endpoint `/` с понятным статусом RepoPilot Bridge.
-- Обновлены OpenAPI-название и описание.
-- Добавлен режим `doctor.ps1 -NoPause` для автоматических проверок.
-- Зависимости Python закреплены совместимыми диапазонами версий.
-- Добавлены `CHANGELOG.md` и `CONTRIBUTING.md`.
+- Fully internationalized launcher, installer, doctor script, documentation, and examples.
+- Installer refactored to eliminate duplicate code paths and register the global `repopilot` CLI command.
+- The launcher waits for the local API server to respond before spinning up the Cloudflare Tunnel.
+- Installer supports `-Start` flag to install and start with a single command.
+- Added `bootstrap.ps1` and `bootstrap-clean.ps1` scripts for one-click installation and cleanup.
+- Added root endpoint `/` with standard RepoPilot Bridge status details.
+- Updated OpenAPI title and description.
+- Added `doctor.ps1 -NoPause` mode for non-interactive diagnostics.
+- Python dependencies locked with compatible semantic version ranges.
+- Added `CHANGELOG.md` and `CONTRIBUTING.md`.
 
 ## 3.5.0
 
-- Добавлены task sessions, audit logs, task reports, safe `/git/commit`, очистка generated-файлов и расширенные endpoints для чтения/поиска файлов.
+- Added task sessions, audit logs, task reports, secure `/git/commit`, generated file cleanup, and expanded file search/read endpoints.

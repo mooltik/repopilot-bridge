@@ -1,35 +1,35 @@
-# Безопасность
+# Security
 
-RepoPilot Bridge открывает выбранный локальный репозиторий через HTTP API. Это удобно для AI-агентов, но такой доступ нужно воспринимать как рабочий инструмент с понятными границами, а не как абсолютную песочницу.
+RepoPilot Bridge exposes the selected local repository via an HTTP API. This is convenient for AI agents, but this access should be treated as a working tool with clear boundaries, not as an absolute sandbox.
 
-## Что защищено по умолчанию
+## What is Protected by Default
 
-RepoPilot Bridge блокирует:
+RepoPilot Bridge blocks:
 
-- `.env` и похожие env-файлы;
-- SSH-ключи;
-- token/cookie-файлы;
-- файлы приватных ключей с расширениями `.pem`, `.key`, `.p12`, `.pfx`;
-- выход за пределы выбранного репозитория;
+- `.env` and similar environment configuration files;
+- SSH keys;
+- token/cookie files;
+- private key files with extensions `.pem`, `.key`, `.p12`, `.pfx`;
+- directory traversal outside of the selected repository;
 - `git push`;
-- изменение Git remotes;
+- changing Git remotes;
 - `ssh`, `scp`, `sftp`;
-- опасные системные команды вроде `shutdown`, `diskpart`, `format`, `bcdedit`;
-- прямые `git add` и `git commit` в режиме `Автопилот`.
+- dangerous system commands like `shutdown`, `diskpart`, `format`, `bcdedit`;
+- direct `git add` and `git commit` commands in `Autopilot` mode.
 
-Commit в автопилоте проходит через безопасный endpoint `/git/commit`: он проверяет ветку, список файлов, staged diff и базовое наличие секретов.
+Commits in autopilot mode go through the secure endpoint `/git/commit`: it validates the branch name, the list of committed files, the staged diff, and scans for secrets.
 
-## Что не может быть полностью защищено
+## What Cannot Be Fully Protected
 
-Если в самом репозитории есть опасные скрипты в `package.json`, Gradle, Makefile или других build-файлах, запуск тестов/сборки может выполнить эти скрипты.
+If the repository itself contains malicious or dangerous scripts in `package.json`, Gradle, Makefile, or other build files, executing tests or compilation steps might run those scripts.
 
-Перед режимами `Автопилот` и `Полный режим` просматривайте неизвестные репозитории хотя бы в режиме `Безопасный просмотр`.
+Before using `Autopilot` or `Full` modes on untrusted/unknown repositories, inspect them using `Read Only` mode first.
 
-## Рекомендации
+## Recommendations
 
-- Для неизвестных проектов начинайте с `Безопасного просмотра`.
-- Для обычной разработки используйте `Автопилот`.
-- `Полный режим` включайте только когда понимаете риски конкретного проекта.
-- Не используйте RepoPilot Bridge с репозиториями, где лежат реальные секреты.
-- Не отправляйте `X-API-Key` обычным сообщением в чат. Вставляйте его только в защищённое поле интеграции.
-- После завершения работы закрывайте окна сервера и туннеля или выбирайте пункт `Остановить серверы` в лаунчере.
+- For untrusted projects, start with `Read Only` mode.
+- For typical development tasks, use `Autopilot` mode.
+- Enable `Full` mode only when you fully understand the risks of the specific project.
+- Do not use RepoPilot Bridge on repositories containing actual sensitive production secrets.
+- Do not share your `X-API-Key` in plain text chat messages. Only enter it into secure integration fields.
+- After completing work, close the server and tunnel windows, or select the `Stop servers` option in the launcher.

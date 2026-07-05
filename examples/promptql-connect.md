@@ -1,11 +1,11 @@
-# Пример prompt подключения PromptQL
+# Example Connection Prompt for PromptQL
 
-RepoPilot Bridge при запуске генерирует реальный prompt с текущим tunnel URL.
+RepoPilot Bridge generates a real prompt with the current tunnel URL during startup.
 
 ```text
-Я запустил RepoPilot Bridge.
+I have started RepoPilot Bridge.
 
-Создай или обнови custom API integration:
+Create or update a custom API integration:
 
 - provider id: repo-tools-<CURRENT_TUNNEL_SUBDOMAIN>
 - protocol: api
@@ -14,7 +14,7 @@ RepoPilot Bridge при запуске генерирует реальный pro
 - credential header: X-API-Key
 - prefix: empty
 
-Не проси отправлять ключ обычным сообщением в чат. Используй защищённую карточку подключения.
+Do not ask to send the key as a plain message in chat. Use the secure connection card.
 
-Название сессии в `/session` - это только метка для истории RepoPilot. Не начинай работу по нему. Дождись отдельного сообщения с реальной задачей.
+The session name in `/session` is only a label for RepoPilot history. Do not begin working based on it. Wait for a separate message with the real task.
 ```

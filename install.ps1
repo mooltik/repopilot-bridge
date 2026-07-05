@@ -1,4 +1,4 @@
-﻿param(
+param(
     [switch]$Start
 )
 
@@ -24,10 +24,10 @@ function Has-Command($name) {
 }
 
 function Ask-Yes($text, $defaultYes = $true) {
-    $suffix = if ($defaultYes) { "Д/н" } else { "д/Н" }
+    $suffix = if ($defaultYes) { "Y/n" } else { "y/N" }
     $answer = Read-Host "$text [$suffix]"
     if (!$answer) { return $defaultYes }
-    return $answer -match "^[ДдYy]"
+    return $answer -match "^[Yy]"
 }
 
 function Refresh-Path {
@@ -51,11 +51,11 @@ function Refresh-Path {
 function Install-WingetPackage($id, $name) {
     Refresh-Path
     if (!(Has-Command "winget")) {
-        Write-Host "winget не найден. Установите App Installer из Microsoft Store и запустите установку снова." -ForegroundColor Red
+        Write-Host "winget not found. Please install App Installer from Microsoft Store and run setup again." -ForegroundColor Red
         return
     }
 
-    if (Ask-Yes "Установить $name через winget?") {
+    if (Ask-Yes "Install $name via winget?") {
         winget install -e --id $id --accept-source-agreements --accept-package-agreements
         Refresh-Path
     }
@@ -171,7 +171,7 @@ function Resolve-InstalledServerDir($appDir) {
             return (Resolve-Path -LiteralPath $candidate).Path
         }
     }
-    throw "repo_tools.py не найден после установки. Проверенные папки: $($candidates -join ', ')"
+    throw "repo_tools.py not found after installation. Searched folders: $($candidates -join ', ')"
 }
 
 function Ensure-UserPath($path) {
@@ -187,7 +187,7 @@ function Ensure-UserPath($path) {
 }
 
 Write-Host ""
-Write-Host "Установка RepoPilot Bridge" -ForegroundColor Cyan
+Write-Host "Installing RepoPilot Bridge" -ForegroundColor Cyan
 Write-Host "----------------------------------------" -ForegroundColor DarkCyan
 Write-Host ""
 
@@ -207,19 +207,19 @@ if (!$BasePython) {
 }
 
 if (!$BasePython) {
-    throw "Python не найден после установки. Перезапустите PowerShell и выполните install.ps1 ещё раз."
+    throw "Python not found after installation. Restart PowerShell and run install.ps1 again."
 }
 
 Write-Host "Python: $BasePython" -ForegroundColor Green
 
 if (!(Test-Path $PythonExe)) {
-    Write-Host "Создаю Python virtualenv: $Venv" -ForegroundColor Yellow
+    Write-Host "Creating Python virtualenv: $Venv" -ForegroundColor Yellow
     if (Test-Path $Venv) { Remove-Item -LiteralPath $Venv -Recurse -Force -ErrorAction SilentlyContinue }
     & $BasePython -m venv $Venv
-    if (!(Test-Path $PythonExe)) { throw "Не удалось создать virtualenv: $PythonExe" }
+    if (!(Test-Path $PythonExe)) { throw "Failed to create virtualenv: $PythonExe" }
 }
 
-Write-Host "Устанавливаю Python-зависимости..." -ForegroundColor Yellow
+Write-Host "Installing Python dependencies..." -ForegroundColor Yellow
 & $PythonExe -m pip install --upgrade pip
 & $PythonExe -m pip install -r (Join-Path $Root "requirements.txt")
 
@@ -275,22 +275,22 @@ Set-Content $DesktopBat -Encoding ASCII -Value @(
 Ensure-UserPath $BinDir
 
 Write-Host ""
-Write-Host "Установка завершена." -ForegroundColor Green
-Write-Host "Приложение       : $InstalledAppDir"
+Write-Host "Installation completed." -ForegroundColor Green
+Write-Host "App directory    : $InstalledAppDir"
 Write-Host "Server module    : $InstalledServerDir"
 Write-Host "Runtime          : $RuntimeDir"
-Write-Host "Команда          : repopilot"
-Write-Host "Ярлык            : $DesktopBat"
+Write-Host "Command          : repopilot"
+Write-Host "Shortcut         : $DesktopBat"
 Write-Host ""
-Write-Host "Если команда repopilot не находится в старом окне PowerShell, откройте новое окно." -ForegroundColor Yellow
+Write-Host "If the 'repopilot' command is not recognized in your current PowerShell window, please open a new one." -ForegroundColor Yellow
 Write-Host ""
 
 if ($Start) {
-    Write-Host "Запускаю RepoPilot Bridge..." -ForegroundColor Green
+    Write-Host "Starting RepoPilot Bridge..." -ForegroundColor Green
     powershell -ExecutionPolicy Bypass -File (Join-Path $InstalledAppDir "start.ps1")
     exit $LASTEXITCODE
 }
 
-if (Ask-Yes "Запустить doctor-проверку сейчас?" $true) {
+if (Ask-Yes "Run doctor check now?" $true) {
     powershell -ExecutionPolicy Bypass -File (Join-Path $InstalledAppDir "doctor.ps1")
 }

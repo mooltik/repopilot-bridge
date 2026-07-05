@@ -1,38 +1,38 @@
-# Как развивать RepoPilot Bridge
+# Contributing to RepoPilot Bridge
 
-Спасибо за интерес к проекту. Главный принцип RepoPilot Bridge: удобство для пользователя не должно ослаблять защитные ограничения.
+Thank you for your interest in contributing. The core principle of RepoPilot Bridge is: convenience for the user must never compromise security restrictions.
 
-## Локальная проверка
+## Local Verification
 
-Перед отправкой изменений запустите:
+Before submitting changes, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\doctor.ps1 -NoPause
 ```
 
-Минимально также проверьте синтаксис Python:
+At a minimum, verify Python syntax:
 
 ```powershell
 python -m py_compile .\server\repo_tools.py
 ```
 
-Если Python-пакеты установлены только во внутренний runtime RepoPilot, используйте:
+If Python packages are only installed inside the internal RepoPilot runtime, use:
 
 ```powershell
 & "$env:LOCALAPPDATA\RepoPilotBridge\.venv\Scripts\python.exe" -m py_compile .\server\repo_tools.py
 ```
 
-## Что важно сохранять
+## What Must Be Preserved
 
-- Не добавляйте endpoints, которые читают секреты или выходят за пределы выбранного репозитория.
-- Не разрешайте `git push` через API.
-- Не обходите `/git/commit` прямыми `git add` / `git commit` в режиме `Автопилот`.
-- Все пользовательские тексты, подсказки и документация должны быть на русском.
-- Технические имена endpoint-ов и JSON-полей можно оставлять английскими ради совместимости OpenAPI-клиентов.
+- Do not add endpoints that expose secrets or bypass repository boundary constraints.
+- Do not allow `git push` through the API.
+- Do not bypass `/git/commit` with direct `git add` / `git commit` commands in `Autopilot` mode.
+- All user-facing text, prompt hints, and documentation must be in English.
+- Technical endpoint names and JSON payload fields should remain English for OpenAPI integration compatibility.
 
-## Стиль изменений
+## Code and Contribution Guidelines
 
-- Держите PowerShell-сценарии понятными для обычного Windows-пользователя.
-- Ошибки должны объяснять, что случилось и что делать дальше.
-- Для новых возможностей обновляйте `README.md`, `QUICKSTART.md` или `TROUBLESHOOTING.md`, если это влияет на пользователя.
-- Если меняется поведение безопасности, обновляйте `SECURITY.md`.
+- Keep PowerShell scripts straightforward and understandable.
+- Error messages must explain what happened and suggest what to do next.
+- For new features, update `README.md`, `QUICKSTART.md`, or `TROUBLESHOOTING.md` as necessary.
+- If security behavior or constraints change, update `SECURITY.md`.
